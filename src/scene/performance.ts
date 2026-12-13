@@ -12,7 +12,7 @@ export function reduceCost(root: T.Group) {
   root.traverse((o) => {
     if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshPhysicalMaterial)) return
     const a = o.material
-    a.transmission = 0
+    if (a.transparent) return
     if (a.metalness > 0.15 || a.clearcoat >= 0.9) return
     if ([m.cotton, m.lined, m.jean, m.ceramic, m.brass, m.silver, m.pearl, m.trim].includes(a)) return
     if (!variants.has(a)) {
@@ -33,7 +33,6 @@ export function reduceCost(root: T.Group) {
       b.onBeforeCompile = a.onBeforeCompile
       b.color = a.color
       b.forceSinglePass = true
-      if (a === m.glass || (a.ior === 1.5 && a.opacity === 0.65)) b.opacity = 0.21
       variants.set(a, b)
     }
     o.material = variants.get(a)
@@ -44,5 +43,4 @@ export function reduceCost(root: T.Group) {
       v.emissiveIntensity = get().night ? 0.049 : 0.37
     }),
   )
-  m.cotton.userData.software = true
 }

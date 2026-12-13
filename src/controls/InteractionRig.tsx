@@ -55,9 +55,9 @@ export function InteractionRig({ root }: { root: T.Group }) {
         rig.pitch = rig.savedPitch
       }
       if (s.panel !== p.panel || s.mode !== p.mode) tip.style.display = 'none'
+      // A fabric recolor is complete in a single frame.
+      if (s.top !== p.top || s.shorts !== p.shorts) invalidate()
       if (
-        s.top !== p.top ||
-        s.shorts !== p.shorts ||
         s.clasp !== p.clasp ||
         s.blinds !== p.blinds ||
         s.tilt !== p.tilt ||

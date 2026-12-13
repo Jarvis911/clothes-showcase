@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Spring } from '../physics/ClothSolver'
-import { mat } from '../shaders/FabricShaders'
+import { crystalGlass, mat } from '../shaders/FabricShaders'
 import { say } from '../store'
 import { label, rng } from '../textures/ProceduralFabricMaps'
 import {
@@ -63,18 +63,7 @@ export function pedestal(root: Parent) {
   cyl(glass, onyx, 0, 0.004, 0, 0.045, 0.005)
   cyl(glass, onyx, 0, 0.057, 0, 0.0045, 0.105, 0.007)
   ball(glass, onyx, 0, 0.104, 0, 0.012)
-  const crystal = mat('#fafaff', {
-    ...{
-      ior: 1.5,
-      metalness: 0.31,
-      roughness: 0.08,
-      transmission: 0.79,
-      transparent: true,
-      opacity: 0.65,
-      side: T.DoubleSide,
-      depthWrite: false,
-    },
-  })
+  const crystal = crystalGlass(T.DoubleSide)
   sheet(glass, crystal, 192, 36, (u, v) => {
     const r = 0.061 - 0.036 * v ** 0.46 - 0.022 * v ** 8 + 0.0012 * cos(u * tau * 24)
     return [r * sin(u * tau), 0.23 - 0.124 * v, r * cos(u * tau)]
@@ -130,7 +119,7 @@ export function pedestal(root: Parent) {
   box(perfume, m.glass, 0, 0.053, 0, 0.09, 0.105, 0.055, 0.009)
   box(
     perfume,
-    mat('#e9ab56', { roughness: 0.17, transparent: true, opacity: 0.83, transmission: 0.27 }),
+    mat('#e9ab56', { roughness: 0.17, transparent: true, opacity: 0.61, depthWrite: false }),
     0,
     0.044,
     0,

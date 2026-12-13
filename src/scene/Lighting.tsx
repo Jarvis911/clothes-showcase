@@ -25,9 +25,11 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
  float ao=0.;
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec2 dir=vec2(sin(grain*6.28),cos(grain*6.28));
- for(int i=0;i<26;i++){
+ // In-focus pixels need only a small depth kernel for contact shadows.
+ int taps=blur>.2 ? 16 : 8;
+ for(int i=0;i<taps;i++){
   dir=mat2(-.737,.676,-.676,-.737)*dir;
-  float r=sqrt((float(i)+.5)/26.);
+  float r=sqrt((float(i)+.5)/float(taps));
   vec2 q=uv+dir*texelSize*r*max(blur,5.);
   float z=-getViewZ(readDepth(q));
   float d=(viewZ-z)/max(.05,viewZ);
@@ -39,7 +41,7 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
   }
  }
  c/=w;
- c*=1.-ao*.022;
+ c*=1.-ao*(.572/float(taps));
  c*=1.-.39*dot(uv-.5,uv-.5);
  c*=power*(.977+.046*grain);
  // Film toe and gentle highlight desaturation.
@@ -48,7 +50,7 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
  outColor=vec4(c,1.);
 }`
 export function Lighting() {
-  const { gl, camera, scene, size } = useThree()
+  const { gl, camera, scene, size, viewport } = useThree()
   const night = useShop((s) => s.night),
     sun = useShop((s) => s.sun)
   const post = useMemo(() => {
@@ -77,7 +79,7 @@ export function Lighting() {
   }, [gl, camera])
   useEffect(() => {
     post.composer.setSize(size.width, size.height)
-  }, [size, post])
+  }, [size, viewport.dpr, post])
   useEffect(() => () => post.composer.dispose(), [post])
   useEffect(() => {
     gl.shadowMap.needsUpdate = true

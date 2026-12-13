@@ -54,7 +54,11 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
         0.016 * (1 - u) ** 6
       return [x + r * sin(a), y, z + r * cos(a)]
     }
-    const panel: Surface = (u, v) => {
+    // For a given clasp position, every point moves along a fixed radial
+    // axis. Reuse that axis and the pleated rest shape for each spring step.
+    type Sample = [number, number, number, number, number]
+    const pleats = new Map<number, Map<number, Sample>>()
+    function rest(u: number, v: number): Sample {
       const a =
         0.141 +
         u * 1.85 +
@@ -68,21 +72,35 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
             (0.226 - 0.019 * s) * (1 - Math.abs(u - 0.29 - 0.025 * s) * 1.57) +
             0.008 * sin(61 * u) +
             0.005 * cos(u * 104))
-      const w = wave.sample(u)
       const r =
         0.012 +
         (0.005 + 0.016 * v) * sin(u * 34 + s + v * 1.55 + 1.3 * sin(9 * u + v * 0.81)) +
         0.006 * sin(u * 82 + v * 5 + sin(v * 9 + u * 23)) * (0.6 + v) +
         0.009 * cos(u * 19 - v * 4) * v +
         0.008 * sin(107 * u + v) * v ** 5 +
-        0.004 * sin(46 * v + u * 22) * v ** 3 +
-        w * v
+        0.004 * sin(46 * v + u * 22) * v ** 3
       const [x, , z] = body(seam(u), a)
       return [
         lerp(x, 0.202 * sin(a), v) + sin(a) * (r + 0.007 * v) + 0.019 * v * s * sin(u * 5 + v * 3),
         y,
         lerp(z, 0.186 * cos(a), v) + r * cos(a) + 0.015 * (1 - u) ** 5 + 0.021 * sin(v * 3),
+        v * sin(a),
+        v * cos(a),
       ]
+    }
+    let claspMoving = false
+    function sample(u: number, v: number) {
+      if (claspMoving) return rest(u, v)
+      let column = pleats.get(u)
+      if (!column) pleats.set(u, (column = new Map()))
+      let point = column.get(v)
+      if (!point) column.set(v, (point = rest(u, v)))
+      return point
+    }
+    const panel: Surface = (u, v) => {
+      const point = sample(u, v)
+      const w = wave.sample(u)
+      return [point[0] + w * point[3], point[1], point[2] + w * point[4]]
     }
     const fabric = sheet(half, m.cotton, 104, 75, panel, [1.86, 2.36])
     fabric.renderOrder = s === 1 ? 4 : 3
@@ -110,6 +128,7 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
     edge(panel, 0)
     edge(panel, 1)
     edge(panel, 1, true)
+    const panelEdges = edges.length
     edge(cup, 0)
     edge(cup, 1)
     edge(cup, 1, true, 0.0035)
@@ -132,11 +151,9 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
     flock(cup, 8, true)
     flock(panel, 15)
     const mat4 = new T.Matrix4()
-    function refresh() {
-      deform(fabric.geometry, 104, 75, panel)
-      deform(bust.geometry, 92, 48, cup)
-      edges.forEach(({ o, n, f }) => deform(o.geometry, n, n === 155 ? 3 : 1, f))
+    function updateDots(includeCup: boolean) {
       dots.forEach(({ o, uv, f }) => {
+        if (!includeCup && f === cup) return
         uv.forEach(([u, v], i) => {
           const [x, y, z] = f(u, v)
           o.setMatrixAt(i, mat4.makeTranslation(x + 0.0009 * sin(u * 2), y, z + 0.0009 * cos(u * 2)))
@@ -144,7 +161,7 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
         o.instanceMatrix.needsUpdate = true
       })
     }
-    refresh()
+    updateDots(true)
     const bindings = group(half),
       strap: P[] = [
         cup(0.5, 0),
@@ -195,11 +212,19 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
       active = false
     frames.push((dt) => {
       wave.update(dt)
-      const moving =
-        wave.nodes.some((n) => Math.abs(n.velocity) > 0.0008) || Math.abs(last - open.x) > 0.00013
+      claspMoving = Math.abs(last - open.x) > 0.00013
+      const moving = wave.nodes.some((n) => Math.abs(n.velocity) > 0.0008) || claspMoving
       if (moving || active) {
-        refresh()
-        last = open.x
+        if (claspMoving) {
+          pleats.clear()
+          deform(bust.geometry, 92, 48, cup)
+          last = open.x
+        }
+        deform(fabric.geometry, 104, 75, panel)
+        edges.forEach(({ o, n, f }, i) => {
+          if (claspMoving || i < panelEdges) deform(o.geometry, n, n === 155 ? 3 : 1, f)
+        })
+        updateDots(claspMoving)
       }
       active = moving
       const p = cup(0, 1)

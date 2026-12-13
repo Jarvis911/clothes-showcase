@@ -103,12 +103,47 @@ function yarns(material: T.MeshPhysicalMaterial, lace: boolean) {
   }
 }
 
+// Refraction through the studio panorama avoids sampling a second scene
+// framebuffer. Nearby objects remain visible through ordinary alpha blending.
+export function crystalGlass(side: T.Side = T.FrontSide) {
+  const glass = mat('#f8fbff', {
+    ior: 1.5,
+    roughness: 0.07,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+    side,
+    forceSinglePass: true,
+  })
+  glass.customProgramCacheKey = () => 'studio-glass'
+  glass.onBeforeCompile = (shader) => {
+    sunlight(shader)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 eye = normalize(vViewPosition);
+      float facing = clamp(abs(dot(normal,eye)),0.,1.);
+      float rim = pow(1.-facing, 5.);
+      #ifdef ENVMAP_TYPE_CUBE_UV
+        vec3 bent = refract(-eye, normal, 1./ior);
+        vec3 ray = envMapRotation * inverseTransformDirection(bent, viewMatrix);
+        vec3 light = textureCubeUV(envMap,ray,roughness).rgb * envMapIntensity;
+        outgoingLight = mix(outgoingLight,light,.56*(1.-rim));
+      #endif
+      diffuseColor.a = mix(diffuseColor.a,.78,rim);
+      #include <opaque_fragment>`,
+    )
+  }
+  return glass
+}
+
 export function materials() {
   const f = fabricMaps(),
     oak = surface('oak'),
     stone = surface('stone'),
     grain = surface('plaster'),
     knit = surface('knit')
+  // The alpha map and individual yarns control openness without bending light.
   const cotton = mat('#b9dff4', {
     side: T.DoubleSide,
     alphaMap: f.lace,
@@ -144,20 +179,11 @@ export function materials() {
   const trim = mat('#c4d8e3'),
     ceramic = mat('#fffdfb', { clearcoat: 1, clearcoatRoughness: 0.15, roughness: 0.28 })
   const metal = (c: string) => mat(c, { metalness: 0.92, roughness: 0.26, anisotropy: 0.35 })
-  const glass = mat('#fffeff', {
-    ior: 1.5,
-    roughness: 0.06,
-    metalness: 0.06,
-    transmission: 0.95,
-    thickness: 0.014,
-    transparent: true,
-    opacity: 0.65,
-    depthWrite: false,
-  })
+  const glass = crystalGlass()
   const pearl = mat('#fff5de', { roughness: 0.18, metalness: 0.23, iridescence: 0.27, clearcoat: 1 })
   const bind = mat('#dddddd', { bumpMap: f.seam, bumpScale: 0.0009 })
   const update = () => {
-    const { top, shorts, mode } = get()
+    const { top, shorts } = get()
     cotton.color.set(colors[top]).multiplyScalar(1.05)
     cotton.sheenColor.copy(cotton.color)
     lined.sheenColor.copy(cotton.color)
@@ -165,7 +191,6 @@ export function materials() {
     trim.color.copy(cotton.color).multiplyScalar(1.13)
     jean.color.set(colors[shorts + 4]).multiplyScalar(1.94)
     bind.color.copy(jean.color).multiplyScalar(0.38)
-    if (!cotton.userData.software) cotton.transmission = mode === 'Inspect' ? 0.12 : 0.055
   }
   update()
   return {
