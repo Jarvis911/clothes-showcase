@@ -5,12 +5,12 @@ import { clasp, get, items } from '../store'
 import {
   P,
   Parent,
-  Surface,
+  mesh,
   action,
   ball,
   batch,
   cos,
-  deform,
+  refreshSheet,
   frames,
   group,
   lerp,
@@ -18,12 +18,76 @@ import {
   merge,
   pts,
   ring,
-  sheet,
   sin,
   stitches,
   tube,
 } from './model'
-export function halter(g: Parent, body: (y: number, a: number) => P) {
+type Section = (y: number) => readonly [number, number, number]
+type Pattern = (u: number, v: number) => ReturnType<typeof point>
+
+// The clasp changes only the angle around the form. Store all factors
+// independent of that angle once, including the folds and seam offsets.
+function point(
+  section: Section,
+  y: number,
+  bodyY: number,
+  u: number,
+  v: number,
+  angle: number,
+  turn: number,
+  r: number,
+) {
+  const [width, depth, offset] = section(bodyY)
+  return {
+    y,
+    u,
+    v,
+    angle,
+    turn,
+    width,
+    depth,
+    offset,
+    bodyY,
+    r,
+    dx: 0,
+    dy: 0,
+    dz: 0,
+    shoulder: 0.012 * Math.exp(-(((bodyY - 1.593) / 0.046) ** 2)),
+    chest: 0.074 * Math.exp(-(((bodyY - 1.43) / 0.068) ** 2)),
+    sternum: 0.006 * Math.exp(-(((bodyY - 1.51) / 0.088) ** 2)),
+    navel: 0.004 * Math.exp(-(((bodyY - 1.194) / 0.006) ** 2)),
+    x: 0,
+    z: 0,
+    axisX: 0,
+    axisZ: 0,
+  }
+}
+function pose(p: ReturnType<typeof point>, opening: number) {
+  const a = p.angle + opening * p.turn,
+    sa = sin(a),
+    ca = cos(a),
+    x = p.width * sa
+  let z = p.depth * ca + p.offset
+  if (ca > 0) {
+    const ax = Math.abs(x)
+    const chest = p.chest * Math.exp(-(((ax - 0.086) / 0.082) ** 2)) * ca ** 0.36
+    const collar =
+      0.005 * Math.exp(-(((p.bodyY - 1.582 - 0.11 * ax) / 0.011) ** 2)) * Math.min(1, ax * 11)
+    z +=
+      chest +
+      ca *
+        (collar -
+          p.sternum * Math.exp(-((x / 0.037) ** 2)) -
+          p.navel * Math.exp(-((x / 0.01) ** 2)) +
+          p.shoulder * sa * sa)
+  }
+  p.x = lerp(x, 0.202 * sa, p.v) + sa * (p.r + 0.007 * p.v) + p.dx
+  p.z = lerp(z, 0.186 * ca, p.v) + p.r * ca + p.dz
+  p.axisX = p.v * sa
+  p.axisZ = p.v * ca
+}
+
+export function halter(g: Parent, section: Section) {
   const open = new Spring(0, 85, 12),
     velvet = mat('#211d27', { sheen: 0.8 })
   frames.push((dt) => {
@@ -43,26 +107,20 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
       drag: (dx, dy) => wave.touch(0.35, Math.max(-0.5, Math.min(0.5, dx * 0.025 + dy * 0.01))),
     })
     const seam = (u: number) => 1.374 - 0.042 * sin(u * 2.84) + 0.008 * u
-    const cup: Surface = (u, v) => {
-      const a = lerp(0.679 + 0.065 * (u - 0.5), 0.141 + u * 1.85 + open.x * 0.34 * (1 - u), v ** 0.78)
+    const cup: Pattern = (u, v) => {
+      const a = lerp(0.679 + 0.065 * (u - 0.5), 0.141 + u * 1.85, v ** 0.78)
       const y = lerp(1.56, seam(u), v) + 0.017 * sin(u * Math.PI) * sin(v * Math.PI)
-      const [x, , z] = body(y, a)
       const r =
         0.006 +
         0.0058 * (1 + sin(57 * u + v * 3)) * v ** 3 +
         0.003 * sin(u * 21) * v ** 2 +
         0.016 * (1 - u) ** 6
-      return [x + r * sin(a), y, z + r * cos(a)]
+      return point(section, y, y, u, 0, a, 0.34 * (1 - u) * v ** 0.78, r)
     }
-    // For a given clasp position, every point moves along a fixed radial
-    // axis. Reuse that axis and the pleated rest shape for each spring step.
-    type Sample = [number, number, number, number, number]
-    const pleats = new Map<number, Map<number, Sample>>()
-    function rest(u: number, v: number): Sample {
+    const panel: Pattern = (u, v) => {
       const a =
         0.141 +
         u * 1.85 +
-        open.x * 0.34 * (1 - u) +
         v * (0.071 + 0.071 * sin(v * 5 + s * 0.19) + 0.123 * u) +
         0.02 * cos(v * 85 + s) * (1 - u) ** 8
       const y =
@@ -79,61 +137,80 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
         0.009 * cos(u * 19 - v * 4) * v +
         0.008 * sin(107 * u + v) * v ** 5 +
         0.004 * sin(46 * v + u * 22) * v ** 3
-      const [x, , z] = body(seam(u), a)
-      return [
-        lerp(x, 0.202 * sin(a), v) + sin(a) * (r + 0.007 * v) + 0.019 * v * s * sin(u * 5 + v * 3),
-        y,
-        lerp(z, 0.186 * cos(a), v) + r * cos(a) + 0.015 * (1 - u) ** 5 + 0.021 * sin(v * 3),
-        v * sin(a),
-        v * cos(a),
-      ]
+      const p = point(section, y, seam(u), u, v, a, 0.34 * (1 - u), r)
+      p.dx = 0.019 * v * s * sin(u * 5 + v * 3)
+      p.dz = 0.015 * (1 - u) ** 5 + 0.021 * sin(v * 3)
+      return p
     }
-    let claspMoving = false
-    function sample(u: number, v: number) {
-      if (claspMoving) return rest(u, v)
-      let column = pleats.get(u)
-      if (!column) pleats.set(u, (column = new Map()))
-      let point = column.get(v)
-      if (!point) column.set(v, (point = rest(u, v)))
-      return point
-    }
-    const panel: Surface = (u, v) => {
-      const point = sample(u, v)
-      const w = wave.sample(u)
-      return [point[0] + w * point[3], point[1], point[2] + w * point[4]]
-    }
-    const fabric = sheet(half, m.cotton, 104, 75, panel, [1.86, 2.36])
-    fabric.renderOrder = s === 1 ? 4 : 3
-    const bust = sheet(half, m.lined, 92, 48, cup, [1.42, 1.16])
-    const edges: { o: T.Mesh; f: Surface; n: number }[] = []
-    function edge(f: Surface, t: number, horizontal = false, width = 0.002) {
-      const path: Surface = (u, v) => {
-        const [x, y, z] = horizontal ? f(u, t) : f(t, u)
-        return [
-          x + (horizontal ? 0 : v - 0.5) * width * 1.8,
-          y + (horizontal ? v - 0.5 : 0) * width * 1.8,
-          z + 0.0015 + 0.0008 * sin(v * Math.PI),
-        ]
+    const updates: ((changed: boolean) => void)[] = []
+    function surface(
+      material: T.Material,
+      w: number,
+      h: number,
+      pattern: Pattern,
+      flow: boolean,
+      rx = 1,
+      ry = 1,
+    ) {
+      const geometry = new T.PlaneGeometry(1, 1, w, h)
+      const { position, normal, uv } = geometry.attributes
+      ;(position as T.BufferAttribute).setUsage(T.DynamicDrawUsage)
+      ;(normal as T.BufferAttribute).setUsage(T.DynamicDrawUsage)
+      const points: ReturnType<typeof point>[] = []
+      for (let j = 0; j <= h; j++)
+        for (let i = 0; i <= w; i++) {
+          uv.setXY(points.length, (i / w) * rx, (1 - j / h) * ry)
+          points.push(pattern(i / w, j / h))
+        }
+      const coords = position.array
+      function write(changed: boolean) {
+        if (!changed && !flow) return
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i]
+          if (changed) pose(p, open.x)
+          const d = flow ? wave.sample(p.u) : 0
+          coords[i * 3] = p.x + d * p.axisX
+          coords[i * 3 + 1] = p.y + p.dy
+          coords[i * 3 + 2] = p.z + d * p.axisZ
+        }
+        refreshSheet(geometry, w, h)
       }
-      const n = 155
-      edges.push({ o: sheet(half, m.trim, n, 3, path), f: path, n })
-      const stitch: Surface = (u, v) => {
-        const a = Math.abs(((u * 96) % 1) - 0.5) * 1.4 + 0.1
-        const p = path(u, a + 0.12 * v)
-        p[2] += 0.00046
+      write(true)
+      updates.push(write)
+      return mesh(half, geometry, material)
+    }
+    const fabric = surface(m.cotton, 104, 75, panel, true, 1.86, 2.36)
+    fabric.renderOrder = s === 1 ? 4 : 3
+    surface(m.lined, 92, 48, cup, false, 1.42, 1.16)
+    function edge(f: Pattern, t: number, horizontal = false, width = 0.002) {
+      const path: Pattern = (u, v) => {
+        const p = horizontal ? f(u, t) : f(t, u)
+        p.dx += (horizontal ? 0 : v - 0.5) * width * 1.8
+        p.dy += (horizontal ? v - 0.5 : 0) * width * 1.8
+        p.dz += 0.0015 + 0.0008 * sin(v * Math.PI)
         return p
       }
-      edges.push({ o: sheet(half, m.pearl, 384, 1, stitch), f: stitch, n: 384 })
+      surface(m.trim, 155, 3, path, f === panel)
+      surface(
+        m.pearl,
+        384,
+        1,
+        (u, v) => {
+          const p = path(u, Math.abs(((u * 96) % 1) - 0.5) * 1.4 + 0.1 + 0.12 * v)
+          p.dz += 0.00046
+          return p
+        },
+        f === panel,
+      )
     }
     edge(panel, 0)
     edge(panel, 1)
     edge(panel, 1, true)
-    const panelEdges = edges.length
     edge(cup, 0)
     edge(cup, 1)
     edge(cup, 1, true, 0.0035)
-    const dots: { o: T.InstancedMesh; uv: number[][]; f: Surface }[] = []
-    function flock(f: Surface, rows: number, isCup = false) {
+    const mat4 = new T.Matrix4()
+    function flock(f: Pattern, rows: number, isCup = false) {
       const uv: number[][] = []
       for (let j = 0; j < rows; j++) {
         const v = (j + 0.5) / rows,
@@ -146,25 +223,35 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
       const o = batch(half, new T.SphereGeometry(0.00181, 10, 7), velvet, uv.length, () => {})
       o.frustumCulled = false
       o.renderOrder = 6
-      dots.push({ o, uv, f })
+      const points = uv.map(([u, v]) => f(u, v))
+      function write(changed: boolean) {
+        if (!changed && isCup) return
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i]
+          if (changed) pose(p, open.x)
+          const d = wave.sample(p.u)
+          o.setMatrixAt(
+            i,
+            mat4.makeTranslation(
+              p.x + d * p.axisX + 0.0009 * sin(p.u * 2),
+              p.y,
+              p.z + d * p.axisZ + 0.0009 * cos(p.u * 2),
+            ),
+          )
+        }
+        o.instanceMatrix.needsUpdate = true
+        o.boundingSphere = null
+      }
+      write(true)
+      updates.push(write)
     }
     flock(cup, 8, true)
     flock(panel, 15)
-    const mat4 = new T.Matrix4()
-    function updateDots(includeCup: boolean) {
-      dots.forEach(({ o, uv, f }) => {
-        if (!includeCup && f === cup) return
-        uv.forEach(([u, v], i) => {
-          const [x, y, z] = f(u, v)
-          o.setMatrixAt(i, mat4.makeTranslation(x + 0.0009 * sin(u * 2), y, z + 0.0009 * cos(u * 2)))
-        })
-        o.instanceMatrix.needsUpdate = true
-      })
-    }
-    updateDots(true)
+    const anchor = cup(0.5, 0)
+    pose(anchor, 0)
     const bindings = group(half),
       strap: P[] = [
-        cup(0.5, 0),
+        [anchor.x, anchor.y, anchor.z],
         [0.101, 1.586, 0.096],
         [0.069, 1.643, 0.045],
         [0.062, 1.665, -0.017],
@@ -208,27 +295,20 @@ export function halter(g: Parent, body: (y: number, a: number) => P) {
       },
       s === 1 ? [0.002, 0, 0.01] : undefined,
     )
+    const hinge = cup(0, 1)
     let last = 0,
       active = false
     frames.push((dt) => {
       wave.update(dt)
-      claspMoving = Math.abs(last - open.x) > 0.00013
-      const moving = wave.nodes.some((n) => Math.abs(n.velocity) > 0.0008) || claspMoving
+      const changed = Math.abs(last - open.x) > 0.00013
+      const moving = changed || wave.nodes.some((n) => Math.abs(n.velocity) > 0.0008)
       if (moving || active) {
-        if (claspMoving) {
-          pleats.clear()
-          deform(bust.geometry, 92, 48, cup)
-          last = open.x
-        }
-        deform(fabric.geometry, 104, 75, panel)
-        edges.forEach(({ o, n, f }, i) => {
-          if (claspMoving || i < panelEdges) deform(o.geometry, n, n === 155 ? 3 : 1, f)
-        })
-        updateDots(claspMoving)
+        for (const update of updates) update(changed)
+        if (changed) last = open.x
       }
       active = moving
-      const p = cup(0, 1)
-      clip.position.set(open.x * 0.06, p[1], p[2] + 0.002)
+      pose(hinge, open.x)
+      clip.position.set(open.x * 0.06, hinge.y, hinge.z + 0.002)
     })
   }
 }

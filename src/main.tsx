@@ -102,7 +102,7 @@ function App() {
             dpr={[Math.min(1, limit), limit]}
             camera={{ fov: 38, near: 0.003, far: 30 }}
             shadows="soft"
-            gl={{ antialias: false, toneMapping: T.NoToneMapping }}
+            gl={{ antialias: false, toneMapping: T.NoToneMapping, powerPreference: 'high-performance' }}
           >
             <Scene />
           </Canvas>

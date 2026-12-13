@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import * as T from 'three'
 import { Action, hotspots, V, wind } from '../scene/model'
 import { chime, get, mode, resetView, set, useShop } from '../store'
+import { frameTest, testing } from './frameTest'
 import { createPicker } from './picking'
 export const nameOf = (a: Action) => (typeof a.name === 'function' ? a.name() : a.name)
 const clamp = T.MathUtils.clamp
@@ -11,6 +12,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
   const camera = cam as T.PerspectiveCamera
   const rig = useMemo(
     () => ({
+      test: testing ? frameTest() : null,
       yaw: 0,
       pitch: 0.102,
       distance: 2.119,
@@ -293,7 +295,11 @@ export function InteractionRig({ root }: { root: T.Group }) {
     window.addEventListener('keyup', key)
     window.addEventListener('blur', blur)
     document.addEventListener('visibilitychange', blur)
+    const stopTest = () => rig.test?.cancel()
+    const interruptions = ['keydown', 'pointerdown', 'wheel', 'resize', 'visibilitychange']
+    if (rig.test) for (const event of interruptions) window.addEventListener(event, stopTest, true)
     return () => {
+      if (rig.test) for (const event of interruptions) window.removeEventListener(event, stopTest, true)
       unsub()
       window.clearTimeout(settle)
       window.removeEventListener('atelier-motion', pinMotion)
@@ -340,6 +346,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
     const s = get(),
       now = performance.now(),
       k = rig.keys
+    const testYaw = s.ready && rig.test ? rig.test.sample(now, invalidate) : 0
     const snap = rig.reset === -1
     if (s.reset !== rig.reset) {
       rig.reset = s.reset
@@ -386,7 +393,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
               ? Math.min(3.88, Math.max(2.96, (1.64 * size.height) / space))
               : rig.distance * (mobile ? 1.167 : 1),
           Math.PI / 2 - rig.pitch,
-          rig.yaw,
+          rig.yaw + testYaw,
         )
         .add(look)
       if (s.detail) fov = 45

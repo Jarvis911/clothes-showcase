@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { testing } from '../controls/frameTest'
 import { nameOf } from '../controls/InteractionRig'
 import { hotspots } from '../scene/model'
 import {
@@ -525,6 +526,11 @@ export function BoutiqueHUD() {
   return (
     <div className={s.night || detail ? 'hud dim' : 'hud'}>
       <div id="tip" />
+      {testing && ready && !s.fallback && (
+        <output id="frame-test" className="glass">
+          Warming up Studio…
+        </output>
+      )}
       {ready &&
         !s.fallback &&
         hotspots.map(({ a }, i) => (

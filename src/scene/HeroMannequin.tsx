@@ -46,7 +46,7 @@ const profile = [
   [1.76, 0.051, 0.05, 0],
   [1.86, 0.049, 0.049, 0],
 ]
-export function body(y: number, a: number): P {
+function section(y: number) {
   let i = 0
   while (i < profile.length - 2 && profile[i + 1][0] < y) i++
   const l = profile[i],
@@ -59,8 +59,12 @@ export function body(y: number, a: number): P {
       a = profile[Math.max(i - 1, 0)][k]
     return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)))
   }
-  const x = at(1) * sin(a),
-    z = at(2) * cos(a) + at(3)
+  return [at(1), at(2), at(3)] as const
+}
+export function body(y: number, a: number): P {
+  const [width, depth, offset] = section(y)
+  const x = width * sin(a),
+    z = depth * cos(a) + offset
   const chest =
     0.074 *
     Math.exp(-(((Math.abs(x) - 0.086) / 0.082) ** 2 + ((y - 1.43) / 0.068) ** 2)) *
@@ -203,7 +207,7 @@ export function mannequin(root: Parent) {
     },
   })
   jewelry(g)
-  halter(g, body)
+  halter(g, section)
   shorts(g)
   frames.push((dt) => {
     g.position.y = T.MathUtils.damp(g.position.y, get().height, 10, dt)

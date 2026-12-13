@@ -128,9 +128,17 @@ export function build() {
   init()
   const root = new T.Group()
   architecture(root)
+  // Draw opaque fixtures before the enclosing room. Early depth testing
+  // rejects hidden walls and floor pixels before running their PBR shaders.
+  root.traverse((o) => {
+    if (o instanceof T.Mesh) o.renderOrder = 2
+  })
   blinds(root)
   const form = group(root)
   mannequin(form)
+  form.traverse((o) => {
+    if (o instanceof T.Mesh && !o.material.transparent && o.renderOrder === 0) o.renderOrder = -1
+  })
   // One scalar per vertex on the neutral form. Contact light follows
   // textile deformation. Direct light and reflections are still dynamic.
   let index = 0

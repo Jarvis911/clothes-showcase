@@ -122,8 +122,51 @@ export function deform(geo: T.BufferGeometry, w: number, h: number, f: Surface) 
   const pos = geo.attributes.position
   for (let j = 0; j <= h; j++)
     for (let i = 0; i <= w; i++) pos.setXYZ(j * (w + 1) + i, ...f(i / w, j / h))
+  refreshSheet(geo, w, h)
+}
+
+// Area-weighted normals for the same indexed triangles as computeVertexNormals.
+// Work in the packed buffers to avoid per-triangle attribute getter traffic.
+export function refreshSheet(geo: T.BufferGeometry, w: number, h: number) {
+  const pos = geo.attributes.position
+  const p = pos.array,
+    n = geo.attributes.normal.array,
+    indices = geo.index!.array
+  n.fill(0)
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3,
+      b = indices[i + 1] * 3,
+      c = indices[i + 2] * 3
+    const x = p[c] - p[b],
+      y = p[c + 1] - p[b + 1],
+      z = p[c + 2] - p[b + 2]
+    const u = p[a] - p[b],
+      v = p[a + 1] - p[b + 1],
+      t = p[a + 2] - p[b + 2]
+    const nx = y * t - z * v,
+      ny = z * u - x * t,
+      nz = x * v - y * u
+    n[a] += nx
+    n[a + 1] += ny
+    n[a + 2] += nz
+    n[b] += nx
+    n[b + 1] += ny
+    n[b + 2] += nz
+    n[c] += nx
+    n[c + 1] += ny
+    n[c + 2] += nz
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const x = n[i],
+      y = n[i + 1],
+      z = n[i + 2]
+    const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+    n[i] = x * inv
+    n[i + 1] = y * inv
+    n[i + 2] = z * inv
+  }
   pos.needsUpdate = true
-  geo.computeVertexNormals()
+  geo.attributes.normal.needsUpdate = true
   geo.boundingSphere = null
   geo.boundingBox = null
   // A periodic surface duplicates its boundary for the UV seam.
@@ -198,7 +241,12 @@ export function merge(g: Parent, include: (o: T.Mesh) => boolean = () => true) {
     if (list.length < 2) return
     const geos = list.map((o) => {
       o.updateMatrix()
-      return (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix)
+      // Retain shared vertices. Only create a sequential index for the
+      // occasional unindexed part mixed into an indexed group.
+      const geometry = o.geometry.clone().applyMatrix4(o.matrix)
+      if (!geometry.index)
+        geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i))
+      return geometry
     })
     const geo = mergeGeometries(geos)
     if (geo) {

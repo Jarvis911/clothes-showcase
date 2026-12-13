@@ -79,10 +79,16 @@ export function Lighting() {
           : T.UnsignedByteType,
       multisampling: software(gl) ? 0 : 2,
     })
-    composer.addPass(new RenderPass(scene, camera))
-    composer.addPass(
-      new EffectPass(camera, fx, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })),
-    )
+    const room = new RenderPass(scene, camera)
+    const lens = new EffectPass(camera, fx, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }))
+    composer.addPass(room)
+    composer.addPass(lens)
+    // The only consumer of depth is the final pass to the screen. It can
+    // sample the resolved scene depth directly, with no second depth copy.
+    if (composer.inputBuffer.depthTexture && lens.renderToScreen) {
+      lens.setDepthTexture(composer.inputBuffer.depthTexture)
+      room.needsDepthBlit = false
+    }
     return { composer, focus, aperture, power, economy }
   }, [gl, camera])
   useEffect(() => {

@@ -25,6 +25,10 @@ The lighting combines a procedural HDR panorama, physical louvers, directional s
 
 ## Verification
 
+Open the site with `?benchmark=1` to test Studio on your own GPU. Leave the tab visible and the controls alone during the one-second warmup and eight-second orbit. The readout shows the average frame rate and the 95th percentile of browser frame intervals. At 60 FPS, each frame has about 16.7 ms. Higher intervals indicate slower frames. Results stay on your device. Reload to repeat or remove the query to return to normal operation.
+
+Run `node scripts/check.mjs --profile` to measure CPU time for camera updates, picking, brushing the lace and moving the clasp. These local measurements exclude GPU rendering.
+
 Run `npm test` to check saved bag recovery, all four looks, inspection transitions, product actions, ray picking, the clasp and zipper, jewelry, blinds and finite positions after exercising the scene. These tests use real geometry with canvas painting stubbed out.
 
 The optional browser suite needs Playwright and Chromium. Install them locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`, or point `CHROMIUM_PATH` at an existing Chromium installation. After building, run `npm run preview` in one terminal and `node scripts/browser-check.cjs http://localhost:4173/` in another. It uses fresh sessions and checks touch interaction in both orientations, styling, sizes, the bag, simulated checkout, Walk, the inspection lens, lighting and the storage and WebGL fallbacks.

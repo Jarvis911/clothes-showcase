@@ -1086,3 +1086,21 @@ input:focus-visible,
     position: static;
   }
 }
+
+#frame-test {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 9px 16px;
+  white-space: nowrap;
+  z-index: 4;
+}
+@media (max-width: 729px) {
+  #frame-test {
+    bottom: auto;
+    top: max(92px, calc(82px + env(safe-area-inset-top)));
+  }
+}

@@ -3,6 +3,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
 import { get, set } from '../store'
+import { mirrorWindow } from './mirror'
 import { shade } from './decor'
 import {
   P,
@@ -92,12 +93,14 @@ export function fittingRooms(root: Parent) {
       multisample: 0,
     })
     const reflect = mirror.onBeforeRender
+    const bounds = mirrorWindow(mirror)
     mirror.onBeforeRender = function (...args) {
       if (reflecting) return
       reflecting = true
       try {
-        reflect.apply(this, args)
+        if (bounds.limit(args[1], args[2])) reflect.apply(this, args)
       } finally {
+        bounds.restore()
         reflecting = false
       }
     }

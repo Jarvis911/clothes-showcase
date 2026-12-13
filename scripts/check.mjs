@@ -77,6 +77,10 @@ try {
     if (o.userData.action) actions.push(o.userData.action)
     if (o.material?.isMeshPhysicalMaterial) assert.equal(o.material.transmission, 0)
   })
+  if (process.argv.includes('--profile')) {
+    const { profile } = await import('./profile.mjs')
+    profile({ root, step, createPicker, actions, set, get })
+  }
   const name = (a) => (typeof a.name === 'function' ? a.name() : a.name)
   function find(title) {
     const a = actions.find((a) => name(a) === title)
@@ -97,7 +101,38 @@ try {
     const point = o.localToWorld(new T.Vector3(...p)).project(camera)
     assert.ok(pick(point.x, point.y), name(a))
   }
+  // Compare exact hits, including instanced details, with Three's complete
+  // triangle traversal. Repeat on the animated geometry to test cache refresh.
+  const all = []
+  root.traverseVisible((o) => {
+    if (o.isMesh && !o.userData.ignorePick) all.push(o)
+  })
+  const ray = new T.Raycaster()
+  const verifyPicking = () => {
+    for (let i = 0; i < 36; i++) {
+      const x = 0.17 * Math.sin(i * 5),
+        y = 0.55 * Math.cos(i * 1.3)
+      ray.setFromCamera(new T.Vector2(x, y), camera)
+      let expected
+      for (const h of ray.intersectObjects(all, false)) {
+        let o = h.object
+        while (o && !o.userData.action) o = o.parent
+        if (o) {
+          expected = h
+          break
+        }
+        if (!h.object.material.transparent) break
+      }
+      const actual = pick(x, y)?.h
+      assert.equal(actual?.object.id, expected?.object.id)
+      assert.equal(actual?.instanceId, expected?.instanceId)
+      if (actual) assert.ok(Math.abs(actual.distance - expected.distance) < 1e-7)
+    }
+  }
+  verifyPicking()
   find('Unfasten pearl clasp').click()
+  step(6)
+  verifyPicking()
   find('Unzip fly').click()
   find('Undo waist button').click()
   assert.ok(!get().clasp && !get().zip && !get().button)
