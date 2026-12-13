@@ -127,7 +127,7 @@ export function lounge(root: Parent) {
     20,
   )
   merge(cushion)
-  const bounce = new Spring()
+  const bounce = new Spring(1)
   action(cushion, { name: 'Bouclé seat', click: () => bounce.kick(-0.7) })
   frames.push((dt) => (cushion.scale.y = bounce.step(1, dt)))
   for (const s of [-1, 1]) {
@@ -143,7 +143,7 @@ export function lounge(root: Parent) {
       0.112,
     )
     pillow.rotation.set(-0.24, -s * 0.36, 0.22 * s)
-    const spring = new Spring()
+    const spring = new Spring(0.22 * s)
     action(pillow, {
       name: 'Knit cushion',
       click: () => spring.kick(2),
@@ -210,6 +210,7 @@ export function lounge(root: Parent) {
     right.material = pages[n + 1]
     if (t === 1) left.material = pages[n]
     flip.visible = t < 1
-    flip.rotation.z = t * PI
+    flip.rotation.z = t * t * (3 - 2 * t) * PI
+    if (t > 0.5) leaf.material = pages[n]
   })
 }

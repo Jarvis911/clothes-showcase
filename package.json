@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Atelier Rosée interactive three-dimensional boutique",
   "scripts": {
-    "test": "tsc --noEmit",
+    "test": "tsc --noEmit && node scripts/check.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

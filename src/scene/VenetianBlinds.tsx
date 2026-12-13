@@ -53,10 +53,15 @@ export function blinds(root: Parent) {
     frames.push((dt) => (folds.position.x = 1.5 * j + spring.step(0, dt)))
   }
   const matrix = new T.Matrix4()
+  let lastTilt = -1,
+    lastBlinds = -1
   frames.push(() => {
     const { night, sun: angle, blinds, tilt } = get()
     sun.value.set(0.23 + 0.006 * angle, (3.18 * blinds) / 100, 0.18 + tilt * 0.0033, +!night)
     light.color.set(night ? '#282638' : '#fffcf1')
+    if (lastTilt === tilt && lastBlinds === blinds) return
+    lastTilt = tilt
+    lastBlinds = blinds
     for (let i = 0; i < 34; i++)
       slats.setMatrixAt(
         i,

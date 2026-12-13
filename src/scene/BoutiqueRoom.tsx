@@ -1,6 +1,5 @@
 import visibility from './visibility.json'
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mat } from '../shaders/FabricShaders'
 import { get, say } from '../store'
 import { rng } from '../textures/ProceduralFabricMaps'
@@ -24,9 +23,35 @@ function architecture(root: Parent) {
       planks.push([x + 0.255, z + 0.051, 0], [x + 0.561, z + 0.255, 1])
     }
   const set = planks.filter(([x, z]) => Math.abs(x - z) < 7.4 && Math.abs(x + z) < 6.9)
+  // The inlaid planks meet edge to edge. Only their upper faces and
+  // chamfers are ever visible from inside the boutique.
+  const plank = new T.BufferGeometry()
+  const vertices: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  for (const bevel of [0, 0.001]) {
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]) {
+      vertices.push((u - 0.5) * (0.507 + 2 * bevel), 0.012 - bevel, (0.5 - v) * (0.0995 + 2 * bevel))
+      uv.push(u, v)
+    }
+  }
+  indices.push(0, 1, 2, 0, 2, 3)
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4
+    indices.push(i, i + 4, j + 4, i, j + 4, j)
+  }
+  plank.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  plank.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  plank.setIndex(indices)
+  plank.computeVertexNormals()
   const boards = batch(
     floor,
-    new RoundedBoxGeometry(0.509, 0.024, 0.1015, 1, 0.001),
+    plank,
     mat('#edd2b1', { map: m.oak, roughness: 0.48 }),
     set.length,
     (o, i) => {
@@ -35,6 +60,7 @@ function architecture(root: Parent) {
       o.rotation.y = (r * PI) / 2
     },
   )
+  boards.userData.ignorePick = true
   set.forEach((_, i) => boards.setColorAt(i, new T.Color().setScalar(0.71 + 0.34 * rand())))
   floor.rotation.y = PI / 4
   const room = group(root)

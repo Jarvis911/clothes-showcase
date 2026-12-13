@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Gift,
+  Leaf,
   Info,
   Maximize,
   Menu,
@@ -20,7 +21,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nameOf } from '../controls/InteractionRig'
 import { hotspots } from '../scene/model'
 import {
@@ -35,6 +36,8 @@ import {
   looks,
   mode,
   say,
+  resetView,
+  selectFabric,
   set,
   tag,
   useShop,
@@ -105,7 +108,7 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
             className={'swatch ' + (bottom ? 'twill ' : '') + (choice === i ? 'chosen' : '')}
             style={{ backgroundColor: colors[bottom ? i + 4 : i] }}
             onClick={() => {
-              set(bottom ? { shorts: i } : { top: i })
+              selectFabric(bottom ? 'shorts' : 'top', i)
               chime(562)
             }}
           />
@@ -117,6 +120,7 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
 }
 function Styling() {
   const { look, top, shorts } = useShop()
+  const custom = top !== looks[look][1] || shorts !== looks[look][2]
   function change(d: number) {
     const i = (look + d + looks.length) % looks.length
     set({ look: i, top: looks[i][1], shorts: looks[i][2] })
@@ -124,13 +128,19 @@ function Styling() {
   }
   return (
     <footer>
-      <div className="caption">
+      <div className="caption" aria-live="polite" aria-atomic="true">
         <div className="edition">
-          <span>Look 0{look + 1}</span>
-          <i />
-          04
+          {custom ? (
+            <span>Custom</span>
+          ) : (
+            <>
+              <span>Look 0{look + 1}</span>
+              <i />
+              04
+            </>
+          )}
         </div>
-        <h1 key={look}>{looks[look][0]}</h1>
+        <h1 key={custom ? 'custom' : look}>{custom ? 'Your look' : looks[look][0]}</h1>
       </div>
       <div className="paging">
         <Icon label="Previous look" onClick={() => change(-1)}>
@@ -151,7 +161,7 @@ function Styling() {
   )
 }
 function Bag() {
-  const { bag } = useShop()
+  const bag = useShop((s) => s.bag)
   const [wrapping, wrap] = useState(0)
   const total = bag.reduce((s, i) => s + i.price, 0)
   useEffect(() => {
@@ -166,14 +176,19 @@ function Bag() {
   }, [wrapping])
   if (wrapping)
     return (
-      <div className="text-center py-10">
+      <div role="status" className="text-center py-10">
         <Gift size={65} className={'mx-auto mb-6 ' + (wrapping === 1 ? 'gift' : '')} />
         <h2>{wrapping === 1 ? 'Wrapping your pieces…' : 'All wrapped'}</h2>
         <p>
           {wrapping === 1
             ? 'Folding tissue and tying the ribbon'
-            : 'Your virtual bag is ready for pickup.'}
+            : 'Your virtual gift is ready. No order was placed.'}
         </p>
+        {wrapping === 2 && (
+          <button className="cta w-full" onClick={() => mode('Studio')}>
+            Continue exploring
+          </button>
+        )}
       </div>
     )
   if (!bag.length)
@@ -188,7 +203,7 @@ function Bag() {
   return (
     <>
       {bag.map((item, i) => (
-        <section key={i} className="bagRow">
+        <section key={i} className="bagRow" aria-label={item.name}>
           <div className="flex justify-between items-center">
             <b>{item.name}</b>
             <span>${item.price}</span>
@@ -201,6 +216,7 @@ function Bag() {
               ['XS', 'S', 'M'].map((size) => (
                 <button
                   key={size}
+                  aria-pressed={size === item.size}
                   className={'size ' + (size === item.size ? 'picked' : '')}
                   onClick={() => set({ bag: bag.map((j, k) => (i === k ? { ...j, size } : j)) })}
                 >
@@ -214,14 +230,16 @@ function Bag() {
           </div>
         </section>
       ))}
-      <div className="flex justify-between my-5">
-        <b>Subtotal</b>
-        <b>${total}</b>
+      <div className="summary">
+        <div aria-live="polite" className="flex justify-between my-4">
+          <b>Subtotal</b>
+          <b>${total}</b>
+        </div>
+        <button className="cta w-full" onClick={() => wrap(1)}>
+          <Gift size={19} />
+          Wrap at checkout
+        </button>
       </div>
-      <button className="cta w-full" onClick={() => wrap(1)}>
-        <Gift size={19} />
-        Wrap at checkout
-      </button>
     </>
   )
 }
@@ -234,6 +252,7 @@ function LightMenu() {
           <button
             className={'option grow ' + (+night === i ? 'picked' : '')}
             key={l}
+            aria-pressed={+night === i}
             onClick={() => set({ night: !!i })}
           >
             {i ? <Moon /> : <Sun />}
@@ -252,7 +271,7 @@ function LightMenu() {
           <div className="flex justify-between">
             {name}
             <span>
-              {v}
+              {Math.round(v)}
               {key === 'blinds' ? '%' : '°'}
             </span>
           </div>
@@ -260,6 +279,8 @@ function LightMenu() {
             className="w-full"
             type="range"
             min="0"
+            aria-label={name}
+            aria-valuetext={Math.round(v) + (key === 'blinds' ? '%' : '°')}
             max={max}
             value={v}
             onChange={(e) => set({ [key]: +e.target.value })}
@@ -278,23 +299,64 @@ const titles: Record<string, string> = {
   stylist: 'Atelier stylist',
   product: 'Piece details',
 }
+function closePanel() {
+  set({ panel: '', tag: false })
+}
+
+// Keep keyboard focus inside the active sheet and return it to its opener
+// even when a product sheet leads directly to the bag.
+function useDialogFocus(panel: string) {
+  const opener = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (!panel) {
+      opener.current?.focus({ preventScroll: true })
+      opener.current = null
+      return
+    }
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    if (!dialog) return
+    if (!opener.current && document.activeElement instanceof HTMLElement)
+      opener.current = document.activeElement
+    dialog.scrollTop = 0
+    const controls = () =>
+      Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])'))
+    controls()[0]?.focus({ preventScroll: true })
+    function handle(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closePanel()
+      } else if (e.key === 'Tab') {
+        const list = controls()
+        if (!list.length) return
+        const index = list.indexOf(document.activeElement as HTMLElement)
+        if (index === -1 || (e.shiftKey ? index === 0 : index === list.length - 1)) {
+          e.preventDefault()
+          list[e.shiftKey ? list.length - 1 : 0].focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', handle, true)
+    return () => window.removeEventListener('keydown', handle, true)
+  }, [panel])
+}
 function Panel() {
   const { panel, product } = useShop()
   if (!panel) return null
   return (
     <div
       className={'scrim ' + (panel === 'light' || panel === 'style' ? 'clear' : '')}
-      onClick={() => set({ panel: '' })}
+      onClick={closePanel}
     >
       <aside
         className="drawer glass"
         role="dialog"
+        aria-modal="true"
         aria-label={titles[panel]}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center mb-4">
+        <div className="sheetTitle flex justify-between items-center mb-4">
           <h2>{titles[panel]}</h2>
-          <Icon label="Close" onClick={() => set({ panel: '' })}>
+          <Icon label="Close" onClick={closePanel}>
             <X />
           </Icon>
         </div>
@@ -302,10 +364,18 @@ function Panel() {
           <>
             <Swatches />
             <Swatches bottom />
+            <div className="pieces">
+              {items().map((item) => (
+                <button key={item.name} className="option" onClick={() => add(item)}>
+                  <Plus size={15} />
+                  {item.name}
+                </button>
+              ))}
+            </div>
             <button className="cta w-full" onClick={() => add(...items())}>
               <ShoppingBag size={17} />
-              Add look to bag <span className="divide" />
-              $148
+              Add look to bag <span className="divide" />$
+              {items().reduce((total, item) => total + item.price, 0)}
             </button>
           </>
         )}
@@ -362,7 +432,8 @@ function Panel() {
             <b>Studio</b>
             <p>
               Drag the room to orbit. Scroll to zoom and Shift-drag to pan. Click a white point to use a
-              detail. Brush the lace or drag a strand of pearls.
+              detail. Brush the lace or drag a strand of pearls. Battery saver lowers 3D resolution and
+              lighting detail.
             </p>
             <b>Walk</b>
             <p>
@@ -421,7 +492,19 @@ function WalkPad() {
             e.currentTarget.setPointerCapture(e.pointerId)
             key('wasd'[i], true)
           }}
+          onPointerUp={() => key('wasd'[i], false)}
+          onPointerCancel={() => key('wasd'[i], false)}
           onLostPointerCapture={() => key('wasd'[i], false)}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault()
+              if (!e.repeat) key('wasd'[i], true)
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') key('wasd'[i], false)
+          }}
+          onBlur={() => key('wasd'[i], false)}
         >
           <Icon />
         </button>
@@ -433,6 +516,7 @@ export function BoutiqueHUD() {
   const s = useShop(),
     { ready, mode: current, panel, bag, detail } = s
   const [full, fullscreen] = useState(false)
+  useDialogFocus(panel)
   useEffect(() => {
     const fn = () => fullscreen(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', fn)
@@ -442,6 +526,7 @@ export function BoutiqueHUD() {
     <div className={s.night || detail ? 'hud dim' : 'hud'}>
       <div id="tip" />
       {ready &&
+        !s.fallback &&
         hotspots.map(({ a }, i) => (
           <button
             hidden
@@ -467,17 +552,21 @@ export function BoutiqueHUD() {
         <button className="brand" onClick={() => mode('Studio')}>
           Atelier <em>Rosée</em>
         </button>
-        <nav aria-label="View">
-          {(['Studio', 'Walk', 'Inspect'] as const).map((name) => (
-            <button key={name} aria-pressed={current === name} onClick={() => mode(name)}>
-              {name}
-            </button>
-          ))}
-        </nav>
+        {!s.fallback && (
+          <nav aria-label="View">
+            {(['Studio', 'Walk', 'Inspect'] as const).map((name) => (
+              <button key={name} aria-pressed={current === name} onClick={() => mode(name)}>
+                {name}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="tools">
-          <Icon label="Lighting" onClick={() => set({ panel: 'light' })}>
-            {s.night ? <Moon /> : <Sun />}
-          </Icon>
+          {!s.fallback && (
+            <Icon label="Lighting" onClick={() => set({ panel: 'light' })}>
+              {s.night ? <Moon /> : <Sun />}
+            </Icon>
+          )}
           <button
             className="icon bag"
             aria-label={'Bag (' + bag.length + ')'}
@@ -486,25 +575,33 @@ export function BoutiqueHUD() {
             <ShoppingBag />
             {bag.length > 0 && <span>{bag.length}</span>}
           </button>
-          <Icon label="Menu" onClick={() => set({ panel: 'menu' })}>
-            <Menu />
-          </Icon>
+          {!s.fallback && (
+            <Icon label="Menu" onClick={() => set({ panel: 'menu' })}>
+              <Menu />
+            </Icon>
+          )}
         </div>
       </header>
       {panel === 'menu' && (
-        <div className="scrim" onClick={() => set({ panel: '' })}>
+        <div className="scrim" onClick={closePanel}>
           <aside
             className="drawer glass secondary"
             role="dialog"
+            aria-modal="true"
             aria-label="Menu"
             onClick={(e) => e.stopPropagation()}
           >
-            <button onClick={() => mode(current)}>
+            <button onClick={resetView}>
               <RotateCcw /> Reset view
             </button>
-            <button onClick={() => set({ hotspots: !s.hotspots, panel: '' })}>
-              {s.hotspots ? <EyeOff /> : <Eye />}
-              {s.hotspots ? 'Hide' : 'Show'} details
+            <button
+              onClick={() => {
+                if (current !== 'Studio') mode('Studio')
+                set({ hotspots: current !== 'Studio' || !s.hotspots, panel: '' })
+              }}
+            >
+              {s.hotspots && current === 'Studio' ? <EyeOff /> : <Eye />}
+              {s.hotspots && current === 'Studio' ? 'Hide' : 'Show'} details
             </button>
             <button
               onClick={() => {
@@ -513,6 +610,10 @@ export function BoutiqueHUD() {
               }}
             >
               {s.audio ? <Volume2 /> : <VolumeX />}Sound {s.audio ? 'on' : 'off'}
+            </button>
+            <button aria-pressed={s.saver} onClick={() => set({ saver: !s.saver })}>
+              <Leaf />
+              Battery saver {s.saver ? 'on' : 'off'}
             </button>
             <button
               onClick={async () => {
@@ -532,6 +633,14 @@ export function BoutiqueHUD() {
               <Info /> Guide
             </button>
           </aside>
+        </div>
+      )}
+      {s.fallback && (
+        <div role="status" className="catalogNotice glass">
+          3D unavailable · Swatches only{' '}
+          <button className="link" onClick={() => location.reload()}>
+            Retry
+          </button>
         </div>
       )}
       {current === 'Studio' && <Styling />}
@@ -569,7 +678,12 @@ export function BoutiqueHUD() {
         </aside>
       )}
       {current === 'Inspect' && !detail && <div className="hint glass">Select a detail</div>}
-      {current === 'Walk' && <div className="hint glass">WASD · Drag to look</div>}
+      {current === 'Walk' && (
+        <div className="hint glass">
+          <span className="keys">WASD</span>
+          <span className="touchKeys">Hold arrows</span> · Drag to look
+        </div>
+      )}
       {s.message && (
         <div role="status" className="toast">
           {s.message}

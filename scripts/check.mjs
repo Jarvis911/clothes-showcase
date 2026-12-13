@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import * as T from 'three'
+
+// Exercise the actual scene graph without a GPU. Texture painting and
+// shader compilation are exercised separately by the browser checks.
+let saved = '{broken'
+globalThis.localStorage = {
+  getItem: () => saved,
+  setItem: (_, value) => {
+    saved = value
+  },
+}
+globalThis.window = { setTimeout: () => 0 }
+const server = await createServer({
+  configFile: false,
+  optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false },
+  appType: 'custom',
+  plugins: [
+    {
+      name: 'geometry-only',
+      transform(code, id) {
+        if (id.endsWith('ProceduralFabricMaps.ts'))
+          return (
+            code.slice(0, code.indexOf('export function canvas')) +
+            'export const canvas=()=>null, label=()=>null, surface=()=>null, fabricMaps=()=>new Proxy({},{get:()=>null})'
+          )
+      },
+    },
+  ],
+})
+try {
+  const store = await server.ssrLoadModule('/src/store.ts')
+  const { get, set, mode, selectFabric, items, add, parseBag, resetView } = store
+  assert.deepEqual(get().bag, [])
+  for (const raw of ['null', '{}', '[null,{},{"price":-1}]']) assert.deepEqual(parseBag(raw), [])
+  for (const [i, [, top, shorts]] of store.looks.entries()) {
+    selectFabric('top', top)
+    selectFabric('shorts', shorts)
+    assert.equal(get().look, i)
+  }
+  selectFabric('top', 0)
+  selectFabric('shorts', 0)
+  add(...items())
+  assert.deepEqual(parseBag(saved), get().bag)
+  assert.equal(
+    get().bag.reduce((n, i) => n + i.price, 0),
+    148,
+  )
+  selectFabric('top', 1)
+  assert.equal(get().bag[0].shade, 'Ice Blue')
+  mode('Walk')
+  const start = get().reset
+  mode('Inspect')
+  assert.equal(get().inspectWalk, true)
+  mode('Walk')
+  assert.equal(get().reset, start)
+  set({ height: 0.12 })
+  resetView()
+  assert.equal(get().height, 0)
+  mode('Studio')
+  const { build } = await server.ssrLoadModule('/src/scene/BoutiqueRoom.tsx')
+  const model = await server.ssrLoadModule('/src/scene/model.ts')
+  const { createPicker } = await server.ssrLoadModule('/src/controls/picking.ts')
+  const root = build()
+  const actions = []
+  function step(count = 1) {
+    for (let i = 0; i < count; i++) {
+      model.m.update()
+      for (const animate of model.frames) animate(1 / 60, i / 60)
+    }
+    root.updateMatrixWorld(true)
+  }
+  step()
+  root.traverse((o) => {
+    if (o.userData.action) actions.push(o.userData.action)
+    if (o.material?.isMeshPhysicalMaterial) assert.equal(o.material.transmission, 0)
+  })
+  const name = (a) => (typeof a.name === 'function' ? a.name() : a.name)
+  function find(title) {
+    const a = actions.find((a) => name(a) === title)
+    assert.ok(a, title)
+    return a
+  }
+  const products = new Set(actions.filter((a) => a.item).map((a) => a.item().name))
+  assert.equal(products.size, 35)
+  assert.equal(model.hotspots.length, 4)
+  const camera = new T.PerspectiveCamera(38, 1160 / 750, 0.003, 30)
+  const center = new T.Vector3(0, 1.292, 0)
+  camera.position.setFromSphericalCoords(2.119, Math.PI / 2 - 0.102, 0.229).add(center)
+  camera.lookAt(center)
+  camera.updateMatrixWorld()
+  const pick = createPicker(root, camera)
+  assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Swiss-dot lace halter')
+  for (const { o, p, a } of model.hotspots) {
+    const point = o.localToWorld(new T.Vector3(...p)).project(camera)
+    assert.ok(pick(point.x, point.y), name(a))
+  }
+  find('Unfasten pearl clasp').click()
+  find('Unzip fly').click()
+  find('Undo waist button').click()
+  assert.ok(!get().clasp && !get().zip && !get().button)
+  find('Woven care label').click()
+  assert.equal(get().panel, 'care')
+  find('Raise blinds · Drag to adjust').drag(400, -900)
+  assert.equal(get().blinds, 100)
+  assert.equal(get().tilt, 90)
+  find('Lift cloche · Pearl Choker').click()
+  find('Pearl Choker').click()
+  assert.equal(get().product.size, 'One size')
+  find('Scan bag').click()
+  assert.equal(get().panel, 'bag')
+  find('Call stylist').click()
+  assert.equal(get().panel, 'stylist')
+  for (const a of actions) {
+    a.pass?.()
+    a.drag?.(5, -2)
+    a.touch?.({ instanceId: 1, uv: new T.Vector2(0.2, 0.7) }, 0.25)
+    a.click?.({ instanceId: 1 })
+  }
+  step(12)
+  root.traverse((o) => {
+    assert.ok(o.matrixWorld.elements.every(Number.isFinite))
+    if (o.isInstancedMesh) assert.ok(o.instanceMatrix.array.every(Number.isFinite))
+    if (o.isMesh) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
+  })
+  console.log(
+    'Passed shop, picking and scene checks for',
+    products.size,
+    'products and',
+    actions.length,
+    'interactive targets.',
+  )
+} finally {
+  await server.close()
+}

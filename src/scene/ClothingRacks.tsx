@@ -85,11 +85,10 @@ export function racks(root: Parent) {
     const hooks = batch(rack, hook, m.brass, 7, () => {})
     const temp = new T.Object3D()
     const spin = Array(7).fill(0)
-    let current = 0
+
     action(hooks, {
       name: 'Turn hanger hook',
-      touch: (h) => (current = h.instanceId ?? 0),
-      click: () => (spin[current] += PI),
+      click: (hit) => (spin[hit?.instanceId ?? 0] += PI),
     })
     for (let i = 0; i < 7; i++) {
       const j = (i + index * 2 + (index === 0 ? 6 : 0)) % 7
@@ -123,6 +122,7 @@ export function racks(root: Parent) {
         size: ['XS', 'S', 'M'][i % 3],
       }
       const open = () => set({ product: item, panel: 'product' })
+      let touchingStop = false
       const manipulate = (dx: number) => {
         const desired = positions[i] + dx * 0.003,
           move = T.MathUtils.clamp(
@@ -130,7 +130,8 @@ export function racks(root: Parent) {
             (positions[i - 1] ?? -1.12) + 0.192,
             (positions[i + 1] ?? 1.12) - 0.192,
           )
-        if (desired !== move && Math.abs(swing.velocity) < 0.17) chime(1312)
+        if (desired !== move && !touchingStop) chime(1312)
+        touchingStop = desired !== move
         positions[i] = move
         swing.kick(dx * 0.022)
         turn.kick(dx * 0.045)
@@ -325,6 +326,8 @@ export function racks(root: Parent) {
       })
 
       action(k, { name: 'Turn hanger · Drag to slide', click: () => (spin[i] += PI), drag: manipulate })
+      let lastX = Infinity,
+        lastAngle = Infinity
       frames.push((dt, t) => {
         hanger.position.x = T.MathUtils.damp(hanger.position.x, positions[i], 15, dt)
         hanger.rotation.y =
@@ -333,11 +336,19 @@ export function racks(root: Parent) {
         cloth.rotation.x = swing.step(0.004 * sin(t * 1.4 + i), dt)
         ripple.value = cloth.rotation.x * 3
         card.rotation.z = ticket.step(0.14, dt)
+        if (
+          Math.abs(hanger.position.x - lastX) < 0.00005 &&
+          Math.abs(hanger.rotation.y - lastAngle) < 0.0002
+        )
+          return
+        lastX = hanger.position.x
+        lastAngle = hanger.rotation.y
         temp.position.copy(hanger.position)
         temp.rotation.y = hanger.rotation.y
         temp.updateMatrix()
         hooks.setMatrixAt(i, temp.matrix)
         hooks.instanceMatrix.needsUpdate = true
+        hooks.boundingSphere = null
       })
     }
   }

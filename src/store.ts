@@ -1,4 +1,4 @@
-import * as T from 'three'
+import type * as T from 'three'
 import { create } from 'zustand'
 export type Item = { name: string; shade: string; price: number; size?: string }
 export type Mode = 'Studio' | 'Walk' | 'Inspect'
@@ -43,8 +43,35 @@ type State = {
   inspectWalk: boolean
   zoom: number
   hotspots: boolean
-  compact: boolean
+  fallback: boolean
+  saver: boolean
   product: Item | null
+}
+const bagKey = 'rosee-bag'
+export function parseBag(raw: string | null): Item[] {
+  if (!raw) return []
+  try {
+    const rows = JSON.parse(raw)
+    if (!Array.isArray(rows)) return []
+    return rows.filter(
+      (row) =>
+        row &&
+        typeof row.name === 'string' &&
+        typeof row.shade === 'string' &&
+        Number.isSafeInteger(row.price) &&
+        row.price >= 0 &&
+        ['XS', 'S', 'M', 'One size'].includes(row.size),
+    )
+  } catch {
+    return []
+  }
+}
+function readBag() {
+  try {
+    return parseBag(localStorage.getItem(bagKey))
+  } catch {
+    return []
+  }
 }
 export const useShop = create<State>(() => ({
   mode: 'Studio',
@@ -57,7 +84,7 @@ export const useShop = create<State>(() => ({
   shorts: 0,
   look: 0,
   panel: '',
-  bag: JSON.parse(localStorage.getItem('rosee-bag') || '[]'),
+  bag: readBag(),
   message: '',
   ready: false,
   detail: null,
@@ -70,7 +97,8 @@ export const useShop = create<State>(() => ({
   inspectWalk: false,
   zoom: 0.045,
   hotspots: false,
-  compact: true,
+  fallback: false,
+  saver: false,
   product: null,
 }))
 export const get = useShop.getState,
@@ -83,7 +111,14 @@ let timeout = 0,
   ctx: AudioContext
 export function chime(freq = 830) {
   if (!get().audio) return
-  ctx ??= new AudioContext()
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => set({ audio: false }))
+  } catch {
+    set({ audio: false })
+    say('Sound unavailable')
+    return
+  }
   for (const n of [1, 1.51, 2.02]) {
     const osc = ctx.createOscillator(),
       g = ctx.createGain()
@@ -106,8 +141,23 @@ export function add(...list: Item[]) {
   chime()
 }
 useShop.subscribe((state, prev) => {
-  if (state.bag !== prev.bag) localStorage.setItem('rosee-bag', JSON.stringify(state.bag))
+  if (state.bag === prev.bag) return
+  try {
+    localStorage.setItem(bagKey, JSON.stringify(state.bag))
+  } catch {
+    say('Bag saved for this visit only')
+  }
 })
+export function selectFabric(part: 'top' | 'shorts', index: number) {
+  const top = part === 'top' ? index : get().top
+  const shorts = part === 'shorts' ? index : get().shorts
+  const match = looks.findIndex(([, t, b]) => t === top && b === shorts)
+  set({ top, shorts, look: match < 0 ? get().look : match })
+}
+export function resetView() {
+  const s = get()
+  set({ reset: s.reset + 1, detail: null, panel: '', height: 0 })
+}
 export function mode(m: Mode) {
   const s = get(),
     fromWalk = s.mode === 'Walk' || s.inspectWalk
@@ -117,7 +167,6 @@ export function mode(m: Mode) {
     detail: null,
     panel: '',
     reset: s.reset + +(m !== 'Inspect' && !(m === 'Walk' && s.inspectWalk)),
-    compact: true,
   })
 }
 export function clasp() {
@@ -129,6 +178,5 @@ export function zip() {
   say(get().zip ? 'Zipped up' : 'Unzipped')
 }
 export function tag() {
-  set({ tag: !get().tag })
-  if (get().tag) set({ panel: 'care' })
+  set({ tag: true, panel: 'care' })
 }

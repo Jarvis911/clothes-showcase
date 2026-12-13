@@ -104,7 +104,10 @@ export function pedestal(root: Parent) {
     fruit = new Spring()
   let raised = 0,
     picked = 0
-  action(glass, { name: 'Lift cocktail glass', click: () => (raised = raised ? 0 : 0.11) })
+  action(glass, {
+    name: () => (raised ? 'Lower cocktail glass' : 'Lift cocktail glass'),
+    click: () => (raised = raised ? 0 : 0.11),
+  })
   action(
     cherries,
     {
@@ -196,26 +199,32 @@ export function pedestal(root: Parent) {
   action(pearls, {
     name: 'Draped pearls',
     click: () => sway.kick(2),
+    drag: (dx, dy) => sway.kick(T.MathUtils.clamp((dx + dy * 0.25) * 0.07, -1, 1)),
     pass: () => sway.kick(0.5),
     touch: () => sway.kick(0.35),
   })
   const rest = chains.map((c) => Array.from(c.instanceMatrix.array))
   const matrix = new T.Matrix4()
+  let lastSwing = 0
   frames.push((dt) => {
     tray.rotation.y = T.MathUtils.damp(tray.rotation.y, angle, 10, dt)
     glass.position.y = 0.016 + lift.step(raised, dt)
     cherries.position.y = fruit.step(picked, dt)
     const swing = sway.step(0, dt)
-    chains.forEach((c, k) => {
-      const attr = c.instanceMatrix
-      for (let j = 0; j < c.count; j++) {
-        const i = j * 16 + 12,
-          y = Math.min(0, rest[k][i + 1])
-        attr.array[i] = rest[k][i] + Math.sin(swing * (1 + k * 0.16)) * y
-        attr.array[i + 2] = rest[k][i + 2] + 0.016 * Math.abs(swing) * Math.sin(y * 13) ** 2
-      }
-      attr.needsUpdate = true
-    })
+    if (Math.abs(swing - lastSwing) > 0.0001) {
+      lastSwing = swing
+      chains.forEach((c, k) => {
+        const attr = c.instanceMatrix
+        for (let j = 0; j < c.count; j++) {
+          const i = j * 16 + 12,
+            y = Math.min(0, rest[k][i + 1])
+          attr.array[i] = rest[k][i] + Math.sin(swing * (1 + k * 0.16)) * y
+          attr.array[i + 2] = rest[k][i + 2] + 0.016 * Math.abs(swing) * Math.sin(y * 13) ** 2
+        }
+        attr.needsUpdate = true
+        c.boundingSphere = null
+      })
+    }
     cap.position.y = T.MathUtils.damp(cap.position.y, off ? 0.185 : 0.136, 12, dt)
     cap.position.x = T.MathUtils.damp(cap.position.x, off ? -0.046 : 0, 12, dt)
     age += dt
@@ -228,6 +237,7 @@ export function pedestal(root: Parent) {
         ),
       )
       mist.instanceMatrix.needsUpdate = true
+      mist.boundingSphere = null
       ;(mist.material as T.MeshBasicMaterial).opacity = 1 - age / 1.3
     }
   })

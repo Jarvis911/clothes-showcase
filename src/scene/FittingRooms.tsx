@@ -27,6 +27,7 @@ import {
   tube,
 } from './model'
 export function fittingRooms(root: Parent) {
+  let reflecting = false
   const linen = mat('#dfbcae', {
     side: T.DoubleSide,
     map: m.knit,
@@ -90,6 +91,16 @@ export function fittingRooms(root: Parent) {
       color: 0xece8e6,
       multisample: 0,
     })
+    const reflect = mirror.onBeforeRender
+    mirror.onBeforeRender = function (...args) {
+      if (reflecting) return
+      reflecting = true
+      try {
+        reflect.apply(this, args)
+      } finally {
+        reflecting = false
+      }
+    }
     mirror.position.z = -0.766
     g.add(mirror)
     action(mirror, {
@@ -160,6 +171,7 @@ export function fittingRooms(root: Parent) {
             matrix.makeRotationY(PI / 2).setPosition(...rail((j / 16) * (1 - open.x * 0.88))),
           )
         rings.instanceMatrix.needsUpdate = true
+        rings.boundingSphere = null
         last = open.x
       }
     })

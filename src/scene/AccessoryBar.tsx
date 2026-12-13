@@ -89,7 +89,11 @@ export function accessories(root: Parent) {
       name: () => (up ? 'Lower cloche' : 'Lift cloche · ' + names[j]),
       click: () => (up = !up),
     })
+    const product = { name: names[j], price: 38 + j * 6, shade: 'Atelier collection', size: 'One size' }
     action(item, {
+      item: () => product,
+      fabric: 'Accessories',
+      info: 'Atelier collection  ·  One size',
       name: names[j],
       click: () => {
         if (!up) {
@@ -98,7 +102,7 @@ export function accessories(root: Parent) {
         }
         set({
           panel: 'product',
-          product: { name: names[j], price: 38 + j * 6, shade: 'Atelier collection', size: 'One size' },
+          product,
         })
       },
     })

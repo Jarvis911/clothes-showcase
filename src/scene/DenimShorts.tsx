@@ -12,6 +12,8 @@ import {
   ball,
   batch,
   box,
+  combineStitches,
+  merge,
   cos,
   cyl,
   frames,
@@ -156,6 +158,9 @@ export function shorts(g: Parent) {
         14,
         4,
       )
+    // Keep the baked denim vertex order intact.
+    merge(side, (o) => o.material !== m.jean)
+    combineStitches(side)
   }
   const fly = group(pants),
     slide = new Spring(1, 118, 19)
@@ -207,9 +212,12 @@ export function shorts(g: Parent) {
     [0.013, 1.076, 0.157],
   )
   const matrix = new T.Matrix4()
+  let previousSlide = -1
   frames.push((dt) => {
     const t = slide.step(+get().zip, dt)
     button.position.x = T.MathUtils.damp(button.position.x, get().button ? 0 : 0.028, 11, dt)
+    if (Math.abs(previousSlide - t) < 0.0001) return
+    previousSlide = t
     cover.position.x = (1 - t) * 0.018
     flyFacing.position.x = (1 - t) * 0.035
     for (let j = 0; j < 86; j++) {
@@ -223,6 +231,7 @@ export function shorts(g: Parent) {
       teeth.setMatrixAt(j, matrix)
     }
     teeth.instanceMatrix.needsUpdate = true
+    teeth.boundingSphere = null
     pull.position.set(-0.005, 1.108 - (1 - t) * 0.112, 0.155 + 0.008 * sin((1 - t) * 2.8))
   })
   const care = group(pants, 0, 1.187, -0.132)

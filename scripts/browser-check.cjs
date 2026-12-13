@@ -1,0 +1,91 @@
+// Optional end-to-end check against a locally served production build.
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const url = process.argv[2] || 'http://localhost:4173/'
+const executablePath = process.env.CHROMIUM_PATH
+async function run() {
+  const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader'] })
+  try {
+    const errors = []
+    async function open(fallback = false) {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      page.setDefaultTimeout(90000)
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text().slice(0, 180))
+      })
+      if (fallback)
+        await page.addInitScript(() => {
+          const original = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type === 'webgl2' ? null : original.call(this, type, ...args)
+          }
+          Object.defineProperty(window, 'localStorage', {
+            get() {
+              throw new Error('Storage unavailable')
+            },
+          })
+        })
+      await page.goto(url)
+      await page.locator('.styleButton').waitFor()
+      await page.locator('.load').waitFor({ state: 'detached' })
+      return page
+    }
+    for (const fallback of [true, false]) {
+      const page = await open(fallback)
+      const tap = (s) => page.locator(s).first().tap()
+      assert.equal(await page.locator('.catalogNotice').isVisible(), fallback)
+      if (!fallback) assert.equal(await page.locator('#opening').isVisible(), false)
+      await tap('.styleButton')
+      await tap('[title="Blush Pearl"]')
+      await tap('[title="Vintage Indigo"]')
+      await tap('text=Add look to bag')
+      assert.match(await page.locator('.drawer').innerText(), /\$148/)
+      await tap('.size')
+      assert.equal(await page.locator('.size').first().getAttribute('aria-pressed'), 'true')
+      await tap('text=Remove')
+      assert.match(await page.locator('.drawer').innerText(), /Vintage Indigo/)
+      await tap('text=Wrap at checkout')
+      await page.getByText('All wrapped').waitFor()
+      await tap('text=Continue exploring')
+      assert.equal(await page.locator('.bag').getAttribute('aria-label'), 'Bag (0)')
+      assert.equal(await page.locator('h1').textContent(), 'Rosewater')
+      if (!fallback) {
+        await tap('nav button:nth-child(2)')
+        await tap('[title="Lighting"]')
+        await page.locator('[aria-label="Sun angle"]').fill('64')
+        await page.keyboard.press('Escape')
+        assert.equal(await page.locator('nav [aria-pressed=true]').textContent(), 'Walk')
+        await tap('nav button:first-child')
+        await page.waitForTimeout(1800)
+        await tap('nav button:last-child')
+        await page.touchscreen.tap(160, 382)
+        await page.locator('.macro').waitFor()
+        await page.locator('[aria-label="Focus distance"]').fill('10')
+        await page.setViewportSize({ width: 844, height: 390 })
+        await page.getByText('1.0 cm').waitFor()
+        await tap('text=Back')
+        await tap('nav button:first-child')
+        await tap('.styleButton')
+        await page.waitForTimeout(600)
+        assert.equal(
+          await page.locator('.drawer').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          true,
+        )
+      }
+      await page.close()
+    }
+    assert.deepEqual(errors, [])
+    console.log('Passed browser checks for the touch UI, 3D views, fallback catalog and bag.')
+  } finally {
+    await browser.close()
+  }
+}
+run().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

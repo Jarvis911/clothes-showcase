@@ -1,8 +1,9 @@
+import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
 import { get, say, set } from '../store'
 import { label } from '../textures/ProceduralFabricMaps'
 import { shade } from './decor'
-import { PI, Parent, action, box, cyl, group, m, merge, ring, rod, tube } from './model'
+import { PI, Parent, action, box, cyl, frames, group, m, merge, ring, rod, tube } from './model'
 export function checkout(root: Parent) {
   const g = group(root, 0.04, 0, 3.39)
   g.rotation.y = PI
@@ -31,11 +32,16 @@ export function checkout(root: Parent) {
   box(scanner, m.black, 0, 0.044, 0, 0.038, 0.128, 0.044, 0.01).rotation.z = 0.46
   box(scanner, m.black, -0.03, 0.103, 0, 0.084, 0.061, 0.103, 0.02)
   box(scanner, mat('#bc2521'), -0.03, 0.103, 0.052, 0.063, 0.013, 0.003)
+  const scan = new Spring(),
+    cut = new Spring(),
+    fold = new Spring(0, 66, 14),
+    unroll = new Spring(1)
   action(scanner, {
     name: 'Scan bag',
     click: () => {
-      scanner.rotation.z += 0.2
-      say(get().bag.length + ' items scanned')
+      scan.kick(2)
+      const count = get().bag.length
+      say(count ? count + (count === 1 ? ' item scanned' : ' items scanned') : 'Your bag is empty')
       checkout()
     },
   })
@@ -46,7 +52,7 @@ export function checkout(root: Parent) {
   action(paper, {
     name: 'Fold tissue',
     click: () => {
-      paper.rotation.y += 0.4
+      fold.kick(3)
       say('Tissue folded')
     },
   })
@@ -58,7 +64,11 @@ export function checkout(root: Parent) {
     [0.071, -0.04, 0.093],
     [0.17, -0.045, 0.114],
   ])
-  action(spool, { name: 'Unroll ribbon', click: () => (ribbon.scale.x = ribbon.scale.x === 1 ? 2 : 1) })
+  let extended = false
+  action(spool, {
+    name: () => (extended ? 'Rewind ribbon' : 'Unroll ribbon'),
+    click: () => (extended = !extended),
+  })
   const tape = group(g, 0.49, 1.016, 0.18)
   box(tape, m.brass, 0, 0, 0, 0.171, 0.059, 0.062, 0.021)
   ring(tape, m.cream, -0.032, 0.058, 0, 0.049, 0.016, false)
@@ -66,9 +76,15 @@ export function checkout(root: Parent) {
   action(tape, {
     name: 'Cut tape',
     click: () => {
-      tape.rotation.y += 0.22
+      cut.kick(2)
       say('Tape cut')
     },
+  })
+  frames.push((dt) => {
+    scanner.rotation.z = scan.step(0, dt)
+    tape.rotation.y = cut.step(0, dt)
+    paper.rotation.y = fold.step(0, dt)
+    ribbon.scale.x = unroll.step(extended ? 2 : 1, dt)
   })
   for (let j = 0; j < 3; j++) {
     const bag = group(g, 0.67 + j * 0.111, 0.979, -0.122 + j * 0.086)

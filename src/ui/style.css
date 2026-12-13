@@ -12,7 +12,6 @@
 }
 body {
   overflow: hidden;
-  touch-action: none;
   user-select: none;
 }
 button {
@@ -238,6 +237,7 @@ footer {
   backdrop-filter: blur(24px);
 }
 .macro {
+  z-index: 2;
   position: absolute;
   right: var(--edge);
   top: 50%;
@@ -724,5 +724,365 @@ input {
   }
   .hud:has(.lens) .macro .cta {
     margin: 0;
+  }
+}
+
+/* Keep the shop scrollable while the canvas handles its own gestures. */
+
+canvas,
+.pad {
+  touch-action: none;
+}
+.drawer,
+.macro {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bca899 transparent;
+}
+.sheetTitle,
+.summary {
+  position: sticky;
+  z-index: 1;
+  background: #fffbf6;
+}
+.sheetTitle {
+  top: -25px;
+  padding: 12px 0;
+  margin: -12px 0 4px;
+}
+.summary {
+  bottom: -25px;
+  padding: 1px 0 16px;
+  margin-bottom: -16px;
+  border-top: 1px solid var(--line);
+}
+.pieces {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.pieces .option {
+  flex: 1;
+  font-size: 12px;
+  padding: 9px 3px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.choice .swatch {
+  position: relative;
+  flex-shrink: 0;
+}
+.swatch:after,
+.pin:after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+.swatch:focus-visible {
+  box-shadow:
+    0 0 0 6px white,
+    0 0 0 8px #38251f;
+}
+.choice small {
+  text-align: right;
+}
+input[type='range'] {
+  display: block;
+  height: 22px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+input:focus-visible,
+.dim header button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.cta {
+  font-weight: 550;
+}
+.link,
+.size {
+  min-height: 36px;
+}
+.link {
+  min-width: 48px;
+}
+.toast {
+  z-index: 9;
+  max-width: 94vw;
+  white-space: normal;
+  width: max-content;
+  text-align: center;
+}
+.touchKeys {
+  display: none;
+}
+.catalogNotice {
+  pointer-events: auto;
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 2px 15px;
+}
+.glass {
+  animation: appear 0.19s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.hud:has(.clear) footer,
+.hud:has(.scrim) .pin {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+  .touchKeys {
+    display: inline;
+  }
+  .pad button {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (max-width: 729px) {
+  header {
+    top: max(12px, env(safe-area-inset-top));
+  }
+  footer {
+    bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .drawer,
+  .macro {
+    padding: 17px 19px;
+  }
+  .sheetTitle {
+    top: -17px;
+    padding: 8px 0;
+    margin: -8px 0 4px;
+  }
+  .summary {
+    bottom: -17px;
+    padding-bottom: 12px;
+    margin-bottom: -12px;
+  }
+  .clear .drawer {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .clear .drawer:has(.choice) {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .clear .drawer:not(:has(.choice)) input {
+    margin-top: 2px;
+  }
+  .hud:has(.clear) nav {
+    visibility: hidden;
+  }
+  .macro {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .catalogNotice {
+    top: 80px;
+  }
+  .paging button {
+    width: 40px;
+    height: 40px;
+  }
+  .choice .swatch {
+    width: 27px;
+    height: 27px;
+  }
+  .tools .icon {
+    height: 40px;
+    width: 38px;
+  }
+  .hud:after {
+    background: linear-gradient(transparent, #27180d70);
+  }
+  .styleButton {
+    height: 44px;
+  }
+  .scrim {
+    background-color: #2c19154a;
+  }
+}
+@media (max-width: 390px) {
+  .chips {
+    display: none;
+  }
+  .clear .drawer {
+    padding-inline: 15px;
+  }
+  .choice .flex {
+    gap: 10px;
+  }
+  .caption h1 {
+    font-size: clamp(26px, 8vw, 32px);
+  }
+  .choice small {
+    font-size: 11px;
+  }
+  .styleButton {
+    padding: 0 11px;
+    gap: 5px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  :root {
+    --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  header {
+    top: 6px;
+  }
+  nav {
+    top: 4px;
+    gap: 14px;
+  }
+  .brand {
+    font-size: 24px;
+  }
+  .tools .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .drawer,
+  .clear .drawer,
+  .clear .drawer:has(.choice),
+  .hud:has(.lens) .macro {
+    width: min(334px, 49vw);
+    top: 8px;
+    bottom: auto;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: 14px 18px;
+    transform: none;
+    touch-action: pan-y;
+  }
+  .secondary.drawer {
+    width: 224px;
+  }
+  .sheetTitle {
+    top: -14px;
+  }
+  .summary {
+    bottom: -14px;
+  }
+  .hud:has(.lens) .macro {
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: 255px;
+  }
+  .lens {
+    left: 31%;
+    width: min(46vh, 36vw);
+  }
+  .macro h2 {
+    font-size: 23px;
+  }
+  .macro p,
+  .macro label {
+    margin: 5px 0;
+  }
+  .macro .cta {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .choice {
+    padding: 8px 0;
+  }
+  footer {
+    bottom: 14px;
+    flex-wrap: nowrap;
+  }
+  .caption h1 {
+    font-size: 30px;
+  }
+  .paging {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    margin: 0;
+  }
+  .pad {
+    bottom: 14px;
+    left: var(--edge);
+  }
+  .hint {
+    bottom: 14px;
+  }
+  .styleButton {
+    height: 42px;
+  }
+  .hud:has(.scrim) nav,
+  .hud:has(.macro) .tools,
+  .hud:has(.macro) nav {
+    visibility: hidden;
+  }
+  .toast {
+    bottom: 8px;
+  }
+}
+@media (max-height: 540px) and (max-width: 580px) {
+  .brand {
+    font-size: 21px;
+  }
+  nav {
+    gap: 9px;
+  }
+  nav button {
+    font-size: 10px;
+  }
+  .pieces {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (max-width: 729px) and (max-height: 710px) and (orientation: portrait) {
+  .clear .drawer:has(.choice) {
+    padding: 10px 15px;
+  }
+  .clear .drawer .sheetTitle {
+    padding: 4px 0;
+    top: -10px;
+  }
+  .clear .drawer h2 {
+    font-size: 26px;
+  }
+  .choice {
+    padding: 7px 0;
+  }
+  .choice .mt-3 {
+    margin-top: 7px;
+  }
+  .clear .drawer .cta {
+    height: 42px;
+  }
+  .clear .drawer label {
+    margin: 7px 0;
+  }
+  .clear .drawer .my-5 {
+    margin: 8px 0;
+  }
+}
+@media (max-height: 430px) {
+  .sheetTitle,
+  .summary {
+    position: static;
   }
 }

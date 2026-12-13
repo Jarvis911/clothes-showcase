@@ -7,7 +7,7 @@ export type Parent = T.Object3D
 export type P = [number, number, number]
 export type Action = {
   name: string | (() => string)
-  click?: () => void
+  click?: (hit?: T.Intersection) => void
   drag?: (dx: number, dy: number) => void
   touch?: (h: T.Intersection, force: number) => void
   info?: string
@@ -124,6 +124,8 @@ export function deform(geo: T.BufferGeometry, w: number, h: number, f: Surface) 
     for (let i = 0; i <= w; i++) pos.setXYZ(j * (w + 1) + i, ...f(i / w, j / h))
   pos.needsUpdate = true
   geo.computeVertexNormals()
+  geo.boundingSphere = null
+  geo.boundingBox = null
   // A periodic surface duplicates its boundary for the UV seam.
   const norm = geo.attributes.normal
   for (let row = 0; row <= h; row++) {
@@ -179,13 +181,14 @@ export function stitches(g: Parent, path: P[], ma = m.thread, gap = 0.004, thick
 }
 // Batch fixed pieces in the same local coordinate system without losing
 // independent transforms or event handlers on articulated parts.
-export function merge(g: Parent) {
+export function merge(g: Parent, include: (o: T.Mesh) => boolean = () => true) {
   const sets = new Map<M, T.Mesh[]>()
   for (const o of g.children)
     if (
       o instanceof T.Mesh &&
       !(o instanceof T.InstancedMesh) &&
       !o.userData.action &&
+      include(o) &&
       !o.material.transparent
     ) {
       if (!sets.has(o.material)) sets.set(o.material, [])
@@ -203,4 +206,37 @@ export function merge(g: Parent) {
       mesh(g, geo, ma)
     }
   })
+}
+
+// Combine same-sized stitches in the same local coordinate system.
+// Keep the stitches instanced and the garment as their interaction target.
+export function combineStitches(parent: Parent) {
+  const byMaterial = new Map<M, Map<string, T.InstancedMesh[]>>()
+  for (const o of parent.children) {
+    if (!(o instanceof T.InstancedMesh) || !(o.geometry instanceof T.CapsuleGeometry)) continue
+    let sets = byMaterial.get(o.material)
+    if (!sets) byMaterial.set(o.material, (sets = new Map()))
+    const key = JSON.stringify(o.geometry.parameters)
+    const group = sets.get(key) ?? []
+    group.push(o)
+    sets.set(key, group)
+  }
+  for (const sets of byMaterial.values())
+    for (const list of sets.values()) {
+      if (list.length < 2) continue
+      const first = list[0]
+      const combined = new T.InstancedMesh(
+        first.geometry,
+        first.material,
+        list.reduce((n, o) => n + o.count, 0),
+      )
+      combined.receiveShadow = true
+      let offset = 0
+      for (const part of list) {
+        combined.instanceMatrix.array.set(part.instanceMatrix.array, offset)
+        offset += part.count * 16
+        parent.remove(part)
+      }
+      parent.add(combined)
+    }
 }

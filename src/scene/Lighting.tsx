@@ -17,6 +17,7 @@ const fragment = `
 uniform float focus;
 uniform float aperture;
 uniform float power;
+uniform float economy;
 void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,out vec4 outColor){
  float viewZ=-getViewZ(depth);
  float blur=aperture*smoothstep(.32,1.96,abs(viewZ-focus));
@@ -27,6 +28,7 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
  vec2 dir=vec2(sin(grain*6.28),cos(grain*6.28));
  // In-focus pixels need only a small depth kernel for contact shadows.
  int taps=blur>.2 ? 16 : 8;
+ if (economy>.5) taps/=2;
  for(int i=0;i<taps;i++){
   dir=mat2(-.737,.676,-.676,-.737)*dir;
   float r=sqrt((float(i)+.5)/float(taps));
@@ -51,13 +53,15 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
 }`
 export function Lighting() {
   const { gl, camera, scene, size, viewport } = useThree()
+  const saver = useShop((s) => s.saver)
   const night = useShop((s) => s.night),
     sun = useShop((s) => s.sun)
   const post = useMemo(() => {
     gl.toneMapping = T.NoToneMapping
     const focus = new T.Uniform(2),
       aperture = new T.Uniform(4),
-      power = new T.Uniform(1)
+      power = new T.Uniform(1),
+      economy = new T.Uniform(0)
     const fx = new Effect('AtelierLens', fragment, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
@@ -65,35 +69,47 @@ export function Lighting() {
         ['focus', focus],
         ['aperture', aperture],
         ['power', power],
+        ['economy', economy],
       ]),
     })
     const composer = new EffectComposer(gl, {
-      frameBufferType: T.HalfFloatType,
+      frameBufferType:
+        gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float')
+          ? T.HalfFloatType
+          : T.UnsignedByteType,
       multisampling: software(gl) ? 0 : 2,
     })
     composer.addPass(new RenderPass(scene, camera))
     composer.addPass(
       new EffectPass(camera, fx, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })),
     )
-    return { composer, focus, aperture, power }
+    return { composer, focus, aperture, power, economy }
   }, [gl, camera])
   useEffect(() => {
+    post.economy.value = saver ? 1 : 0
+    post.composer.multisampling = saver || software(gl) ? 0 : 2
     post.composer.setSize(size.width, size.height)
-  }, [size, viewport.dpr, post])
+  }, [size, viewport.dpr, post, saver, gl])
   useEffect(() => () => post.composer.dispose(), [post])
   useEffect(() => {
     gl.shadowMap.needsUpdate = true
-  }, [night, sun])
+  }, [gl, night, sun])
   useFrame((_, dt) => {
     const { mode } = get()
     scene.environmentIntensity = night ? 0.24 : 0.71
-    post.focus.value = camera.position.distanceTo(new T.Vector3(0, 1.25, 0))
+    post.focus.value = Math.hypot(
+      camera.position.x,
+      camera.position.y - 1.25 - get().height,
+      camera.position.z,
+    )
     post.aperture.value = mode === 'Studio' ? Math.min(12, size.height * 0.0118) : 0
     post.power.value = night ? 0.84 : 1
     post.composer.render(dt)
-    if (!get().ready)
+    if (!get().ready && !get().fallback)
       requestAnimationFrame(() => {
-        document.getElementById('opening')?.remove()
+        if (get().fallback || get().ready) return
+        const poster = document.getElementById('opening')
+        if (poster) poster.hidden = true
         set({ ready: true })
       })
   }, 1)
