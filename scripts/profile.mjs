@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Fixed camera, gestures and 60 Hz simulation steps. These timings measure
 // CPU work only. The browser can exercise the actual GPU with ?benchmark=1.
-export function profile({ root, step, createPicker, actions, set, get }) {
+export function profile({ root, step, createPicker, createViewFilter, actions, set, get }) {
   const camera = new T.PerspectiveCamera(38, 1365 / 703, 0.003, 30)
   const center = new T.Vector3(0, 1.292, 0)
   camera.position.setFromSphericalCoords(2.119, Math.PI / 2 - 0.102, 0.229).add(center)
@@ -39,6 +39,11 @@ export function profile({ root, step, createPicker, actions, set, get }) {
     console.log(name, 'median', a[n / 2].toFixed(3), 'p95', a[Math.floor(0.95 * n)].toFixed(3))
   }
   bench('orbit CPU', () => step())
+  const view = createViewFilter()
+  bench('view filter CPU', () => {
+    view.limit(root, camera)
+    view.restore()
+  })
   bench('picking', (i) => pick(0.15 * Math.sin(i), 0.4 * Math.cos(i * 31)))
   const lace = actions.filter((a) => actionName(a) === 'Swiss-dot lace halter')
   const wave = (i) => {

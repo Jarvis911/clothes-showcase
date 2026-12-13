@@ -63,6 +63,7 @@ try {
   const { build } = await server.ssrLoadModule('/src/scene/BoutiqueRoom.tsx')
   const model = await server.ssrLoadModule('/src/scene/model.ts')
   const { createPicker } = await server.ssrLoadModule('/src/controls/picking.ts')
+  const { createViewFilter } = await server.ssrLoadModule('/src/scene/viewFilter.ts')
   const root = build()
   const actions = []
   function step(count = 1) {
@@ -79,7 +80,7 @@ try {
   })
   if (process.argv.includes('--profile')) {
     const { profile } = await import('./profile.mjs')
-    profile({ root, step, createPicker, actions, set, get })
+    profile({ root, step, createPicker, createViewFilter, actions, set, get })
   }
   const name = (a) => (typeof a.name === 'function' ? a.name() : a.name)
   function find(title) {
@@ -107,6 +108,47 @@ try {
   root.traverseVisible((o) => {
     if (o.isMesh && !o.userData.ignorePick) all.push(o)
   })
+  // A portrait crop excludes the pedestal. Widening the view should bring
+  // the pearls back without modifying visibility outside the render pass.
+  const view = createViewFilter()
+  const portrait = camera.clone()
+  portrait.aspect = 390 / 844
+  portrait.position.setFromSphericalCoords(2.119 * 1.167, Math.PI / 2 - 0.102, 0.229).add(center)
+  portrait.lookAt(center)
+  portrait.updateProjectionMatrix()
+  portrait.updateMatrixWorld()
+  const pearls = all.filter((o) => o.parent.userData.action === find('Draped pearls'))
+  assert.equal(pearls.length, 3)
+  function verifyView() {
+    const visible = []
+    root.traverseVisible((o) => visible.push(o.id))
+    for (const eye of [portrait, camera]) {
+      view.limit(root, eye)
+      for (const chain of pearls) assert.equal(chain.visible, eye === camera)
+      const projected = new T.Vector3()
+      for (const o of all) {
+        if (o.visible) continue
+        const attr = o.geometry.attributes.position
+        const transform = new T.Matrix4()
+        for (let i = 0; i < (o.count ?? 1); i++) {
+          if (o.isInstancedMesh) o.getMatrixAt(i, transform)
+          for (let j = 0; j < attr.count; j += 13) {
+            projected
+              .fromBufferAttribute(attr, j)
+              .applyMatrix4(transform)
+              .applyMatrix4(o.matrixWorld)
+              .project(eye)
+            assert.ok(Math.max(Math.abs(projected.x), Math.abs(projected.y), Math.abs(projected.z)) >= 1)
+          }
+        }
+      }
+      view.restore()
+      const restored = []
+      root.traverseVisible((o) => restored.push(o.id))
+      assert.deepEqual(restored, visible)
+    }
+  }
+  verifyView()
   const ray = new T.Raycaster()
   const verifyPicking = () => {
     for (let i = 0; i < 36; i++) {
@@ -131,7 +173,9 @@ try {
   }
   verifyPicking()
   find('Unfasten pearl clasp').click()
+  find('Draped pearls').click()
   step(6)
+  verifyView()
   verifyPicking()
   find('Unzip fly').click()
   find('Undo waist button').click()

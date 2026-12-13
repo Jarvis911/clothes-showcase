@@ -276,6 +276,9 @@ export function racks(root: Parent) {
         o.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), thread.getTangentAt(n / 190))
       })
       merge(cloth)
+      // Include the maximum vertex shader displacement in the view test.
+      for (const part of cloth.children)
+        if (part instanceof T.Mesh && part.material === material) part.userData.sway = ripple
       const size = mat('#fffdf9', { map: label([item.size], '#fff8ed', '#34211d', 128, 96) })
       const neck = cut(0.5, 0.01)
       box(cloth, size, neck[0], neck[1] - 0.008, neck[2] + 0.003, 0.039, 0.023, 0.004)

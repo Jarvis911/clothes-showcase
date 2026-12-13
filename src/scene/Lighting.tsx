@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react'
 import * as T from 'three'
 import { get, set, useShop } from '../store'
 import { software } from './performance'
+import { createViewFilter } from './viewFilter'
 const fragment = `
 uniform float focus;
 uniform float aperture;
@@ -89,7 +90,7 @@ export function Lighting() {
       lens.setDepthTexture(composer.inputBuffer.depthTexture)
       room.needsDepthBlit = false
     }
-    return { composer, focus, aperture, power, economy }
+    return { composer, focus, aperture, power, economy, filter: createViewFilter() }
   }, [gl, camera])
   useEffect(() => {
     post.economy.value = saver ? 1 : 0
@@ -110,7 +111,23 @@ export function Lighting() {
     )
     post.aperture.value = mode === 'Studio' ? Math.min(12, size.height * 0.0118) : 0
     post.power.value = night ? 0.84 : 1
-    post.composer.render(dt)
+    // Shadows and mirrors need their own views of offscreen objects.
+    const filter =
+      (mode === 'Studio' || !!get().detail) &&
+      !gl.shadowMap.needsUpdate &&
+      !gl.shadowMap.autoUpdate &&
+      scene.matrixWorldAutoUpdate
+    if (filter) {
+      scene.updateMatrixWorld()
+      scene.matrixWorldAutoUpdate = false
+      try {
+        post.filter.limit(scene, camera)
+        post.composer.render(dt)
+      } finally {
+        post.filter.restore()
+        scene.matrixWorldAutoUpdate = true
+      }
+    } else post.composer.render(dt)
     if (!get().ready && !get().fallback)
       requestAnimationFrame(() => {
         if (get().fallback || get().ready) return
