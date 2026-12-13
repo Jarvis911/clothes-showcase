@@ -1,0 +1,206 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { materials } from '../shaders/FabricShaders'
+import type { Item } from '../store'
+export type Parent = T.Object3D
+export type P = [number, number, number]
+export type Action = {
+  name: string | (() => string)
+  click?: () => void
+  drag?: (dx: number, dy: number) => void
+  touch?: (h: T.Intersection, force: number) => void
+  info?: string
+  fabric?: string
+  item?: () => Item
+  pass?: () => void
+}
+export const V = (...p: P) => new T.Vector3(...p)
+export const { sin, cos, PI, abs, pow } = Math,
+  tau = PI * 2
+export const lerp = T.MathUtils.lerp
+export type M = T.Material
+export let m: ReturnType<typeof materials>
+export const frames: ((dt: number, t: number) => void)[] = []
+export const hotspots: { o: Parent; a: Action; p: P }[] = []
+export const wind: { o: Parent; f: () => void }[] = []
+export function init() {
+  m = materials()
+  frames.length = hotspots.length = wind.length = 0
+}
+export function group(g: Parent, x = 0, y = 0, z = 0) {
+  const o = new T.Group()
+  g.add(o)
+  o.position.set(x, y, z)
+  return o
+}
+export function action(o: Parent, a: Action, p?: P) {
+  o.userData.action = a
+  if (p) hotspots.push({ o, a, p })
+  if (a.pass) wind.push({ o, f: a.pass })
+  return o
+}
+export function mesh(g: Parent, geo: T.BufferGeometry, material: M, x = 0, y = 0, z = 0) {
+  const o = new T.Mesh(geo, material)
+  o.position.set(x, y, z)
+  g.add(o)
+  o.castShadow = !material.transparent
+  o.receiveShadow = true
+  return o
+}
+const sphere = new T.SphereGeometry(1, 32, 20)
+export function ball(g: Parent, ma: M, x: number, y: number, z: number, w: number, h = w, d = w) {
+  const o = mesh(g, sphere, ma, x, y, z)
+  o.scale.set(w, h, d)
+  return o
+}
+export function box(
+  g: Parent,
+  ma: M,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  r = 0,
+) {
+  return mesh(g, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), ma, x, y, z)
+}
+export function cyl(
+  g: Parent,
+  ma: M,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  b = r,
+  n = 48,
+) {
+  return mesh(g, new T.CylinderGeometry(r, b, h, n), ma, x, y, z)
+}
+export function rod(g: Parent, ma: M, a: P, b: P, r: number, r2 = r) {
+  const start = V(...a),
+    end = V(...b),
+    dir = end.clone().sub(start)
+  const o = cyl(g, ma, 0, 0, 0, r, dir.length(), r2, 12)
+  o.position.lerpVectors(start, end, 0.5)
+  o.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize())
+  return o
+}
+export function ring(
+  g: Parent,
+  ma: M,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  d: number,
+  horizontal = true,
+) {
+  const o = mesh(g, new T.TorusGeometry(r, d, 8, 52), ma, x, y, z)
+  if (horizontal) o.rotation.x = PI / 2
+  return o
+}
+export function pts(n: number, f: (t: number) => P) {
+  return Array.from({ length: n + 1 }, (_, i) => f(i / n))
+}
+export function tube(g: Parent, ma: M, r: number, path: P[], n = Math.max(path.length * 2, 16), s = 7) {
+  return mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(path.map((p) => V(...p))), n, r, s), ma)
+}
+export type Surface = (u: number, v: number) => P
+export function sheet(g: Parent, ma: M, w: number, h: number, f: Surface, repeat = [1, 1]) {
+  const geo = new T.PlaneGeometry(1, 1, w, h),
+    uv = geo.attributes.uv
+  for (let j = 0; j <= h; j++)
+    for (let i = 0; i <= w; i++) uv.setXY(j * (w + 1) + i, (i / w) * repeat[0], (1 - j / h) * repeat[1])
+  deform(geo, w, h, f)
+  return mesh(g, geo, ma)
+}
+export function deform(geo: T.BufferGeometry, w: number, h: number, f: Surface) {
+  const pos = geo.attributes.position
+  for (let j = 0; j <= h; j++)
+    for (let i = 0; i <= w; i++) pos.setXYZ(j * (w + 1) + i, ...f(i / w, j / h))
+  pos.needsUpdate = true
+  geo.computeVertexNormals()
+  // A periodic surface duplicates its boundary for the UV seam.
+  const norm = geo.attributes.normal
+  for (let row = 0; row <= h; row++) {
+    const a = row * (w + 1),
+      b = a + w
+    if (
+      Math.abs(pos.getX(a) - pos.getX(b)) +
+        Math.abs(pos.getY(a) - pos.getY(b)) +
+        Math.abs(pos.getZ(a) - pos.getZ(b)) <
+      1e-6
+    ) {
+      const n = new T.Vector3()
+        .fromBufferAttribute(norm, a)
+        .add(new T.Vector3().fromBufferAttribute(norm, b))
+        .normalize()
+      norm.setXYZ(a, n.x, n.y, n.z)
+      norm.setXYZ(b, n.x, n.y, n.z)
+    }
+  }
+}
+const dummy = new T.Object3D()
+export function batch(
+  g: Parent,
+  geo: T.BufferGeometry,
+  ma: M,
+  n: number,
+  fn: (o: T.Object3D, i: number) => void,
+) {
+  const o = new T.InstancedMesh(geo, ma, n)
+  for (let i = 0; i < n; i++) {
+    dummy.position.set(0, 0, 0)
+    dummy.rotation.set(0, 0, 0)
+    dummy.scale.setScalar(1)
+    fn(dummy, i)
+    dummy.updateMatrix()
+    o.setMatrixAt(i, dummy.matrix)
+  }
+  g.add(o)
+  o.receiveShadow = true
+  return o
+}
+export function beads(g: Parent, ma: M, n: number, r: number, f: (i: number) => P) {
+  return batch(g, new T.SphereGeometry(r, 12, 9), ma, n, (o, i) => o.position.set(...f(i)))
+}
+export function stitches(g: Parent, path: P[], ma = m.thread, gap = 0.004, thick = 0.00046) {
+  const c = new T.CatmullRomCurve3(path.map((p) => V(...p))),
+    n = Math.max(2, Math.floor(c.getLength() / gap))
+  return batch(g, new T.CapsuleGeometry(thick, gap * 0.54, 2, 5), ma, n, (o, i) => {
+    const t = (i + 0.5) / n
+    o.position.copy(c.getPointAt(t))
+    o.quaternion.setFromUnitVectors(V(0, 1, 0), c.getTangentAt(t))
+  })
+}
+// Batch fixed pieces in the same local coordinate system without losing
+// independent transforms or event handlers on articulated parts.
+export function merge(g: Parent) {
+  const sets = new Map<M, T.Mesh[]>()
+  for (const o of g.children)
+    if (
+      o instanceof T.Mesh &&
+      !(o instanceof T.InstancedMesh) &&
+      !o.userData.action &&
+      !o.material.transparent
+    ) {
+      if (!sets.has(o.material)) sets.set(o.material, [])
+      sets.get(o.material)!.push(o)
+    }
+  sets.forEach((list, ma) => {
+    if (list.length < 2) return
+    const geos = list.map((o) => {
+      o.updateMatrix()
+      return (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix)
+    })
+    const geo = mergeGeometries(geos)
+    if (geo) {
+      g.remove(...list)
+      mesh(g, geo, ma)
+    }
+  })
+}
