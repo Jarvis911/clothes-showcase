@@ -43,9 +43,10 @@ async function run() {
       await tap('.styleButton')
       const choose = (name) => page.getByRole('button', { name, exact: true }).tap()
       assert.equal(
-        await page.getByRole('button', { name: 'Dot blouse', exact: true }).getAttribute('aria-pressed'),
+        await page.getByRole('button', { name: 'Lace cami', exact: true }).getAttribute('aria-pressed'),
         'true',
       )
+      await choose('Dot blouse')
       await choose('Pleated skirt')
       if (fallback)
         await page.waitForFunction(

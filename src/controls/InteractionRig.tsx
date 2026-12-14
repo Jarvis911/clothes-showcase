@@ -19,9 +19,9 @@ export function InteractionRig({ root }: { root: T.Group }) {
     () => ({
       test: testing ? frameTest() : null,
       yaw: 0,
-      pitch: 0.102,
-      distance: 2.119,
-      focus: 1.292,
+      pitch: 0.21,
+      distance: 1.87,
+      focus: 1.245,
       walk: V(0, 1.52, 2.15),
       keys: new Set<string>(),
       reduced: window.matchMedia('(prefers-reduced-motion: reduce)'),
@@ -54,7 +54,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
       return a.distanceTo(b)
     }
     const unsub = useShop.subscribe((s, p) => {
-      if (s.blouse !== p.blouse || s.skirt !== p.skirt) {
+      if (s.cut !== p.cut || s.skirt !== p.skirt) {
         gl.shadowMap.needsUpdate = true
         tip.style.display = 'none'
         invalidate()
@@ -363,9 +363,9 @@ export function InteractionRig({ root }: { root: T.Group }) {
       rig.reset = s.reset
       const walking = s.mode === 'Walk' || s.inspectWalk
       rig.yaw = walking ? 0 : 0.229
-      rig.pitch = walking ? 0.115 : 0.102
-      rig.distance = 2.119
-      rig.focus = 1.292
+      rig.pitch = walking ? 0.115 : 0.21
+      rig.distance = 1.87
+      rig.focus = 1.245
       rig.pan = 0
       rig.walk.set(0, 1.52, 2.15)
     }
@@ -402,7 +402,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
             ? s.zoom
             : stacked
               ? Math.min(3.88, Math.max(2.96, (1.64 * size.height) / space))
-              : rig.distance * (mobile ? 1.167 : 1),
+              : rig.distance * (mobile ? 1.18 : 1),
           Math.PI / 2 - rig.pitch,
           rig.yaw + testYaw,
         )

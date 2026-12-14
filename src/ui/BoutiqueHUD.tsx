@@ -37,7 +37,10 @@ import {
   skirtColors,
   selectLook,
   matchesLook,
-  selectGarment,
+  selectTop,
+  selectSkirt,
+  silk,
+  silkColors,
   get,
   items,
   lace,
@@ -109,7 +112,16 @@ function Cut({ name }: { name: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      {name === 'Dot blouse' ? (
+      {name === 'Lace cami' ? (
+        <>
+          <path
+            d="M7 3L10 11 18 16 26 11 29 3 M10 11L6 14 10 21 7 30Q18 33 29 30L26 21 30 14 26 11"
+            fill="#352b2d"
+          />
+          <path d="M6 14L18 19 30 14M10 11L18 18 26 11M16 19L15 30M20 19L21 30" stroke="#efe6dc" />
+          <path d="M10 11L7 3M26 11L29 3" />
+        </>
+      ) : name === 'Dot blouse' ? (
         <>
           <path
             d="M8 4 Q18 12 28 4 Q35 4 34 12 L29 13 L26 18 L31 29 Q18 33 5 29 L10 18 L7 13 L2 12 Q1 4 8 4Z"
@@ -137,11 +149,21 @@ function Cut({ name }: { name: string }) {
   )
 }
 function Swatches({ bottom = false }: { bottom?: boolean }) {
-  const { blouse, skirt, shorts, top } = useShop()
+  const { cut, skirt, shorts, top } = useShop()
+  const blouse = cut === 'blouse'
+  const tops = ['camisole', 'blouse', 'halter'] as const
   const choice = bottom ? shorts : top,
-    list = bottom ? (skirt ? pleats : denim) : blouse ? dots : lace
-  const palette = bottom ? (skirt ? skirtColors : colors.slice(4)) : blouse ? dotColors : colors
-  const cuts = bottom ? ['Shorts', 'Pleated skirt'] : ['Dot blouse', 'Lace halter']
+    list = bottom ? (skirt ? pleats : denim) : cut === 'camisole' ? silk : blouse ? dots : lace
+  const palette = bottom
+    ? skirt
+      ? skirtColors
+      : colors.slice(4)
+    : cut === 'camisole'
+      ? silkColors
+      : blouse
+        ? dotColors
+        : colors
+  const cuts = bottom ? ['Shorts', 'Pleated skirt'] : ['Lace cami', 'Dot blouse', 'Lace halter']
   const item = items()[+bottom]
   return (
     <section className="choice">
@@ -149,9 +171,10 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
         {cuts.map((name, i) => (
           <button
             key={name}
-            aria-pressed={bottom ? +skirt === i : +!blouse === i}
+            aria-pressed={bottom ? +skirt === i : cut === tops[i]}
             onClick={() => {
-              selectGarment(bottom ? 'skirt' : 'blouse', bottom ? i === 1 : i === 0)
+              if (bottom) selectSkirt(i === 1)
+              else selectTop(tops[i])
               chime(581)
             }}
           >
@@ -184,7 +207,8 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
 }
 function Styling() {
   const state = useShop(),
-    { look, top, shorts, blouse, skirt } = state
+    { look, top, shorts, cut, skirt } = state
+  const blouse = cut === 'blouse'
   const custom = !matchesLook(look, state)
   function change(d: number) {
     const i = (look + d + looks.length) % looks.length
@@ -219,7 +243,10 @@ function Styling() {
         <span className="chips" aria-hidden>
           <i
             className={blouse ? 'polka' : ''}
-            style={{ backgroundColor: blouse ? dotColors[top] : colors[top] }}
+            style={{
+              backgroundColor:
+                cut === 'camisole' ? silkColors[top] : blouse ? dotColors[top] : colors[top],
+            }}
           />
           <i style={{ backgroundColor: skirt ? skirtColors[shorts] : colors[4 + shorts] }} />
         </span>
@@ -488,7 +515,7 @@ function Panel() {
               className="cta w-full"
               onClick={() => {
                 mode('Studio')
-                selectLook(2)
+                selectLook(3)
               }}
             >
               Try the pairing
@@ -516,7 +543,7 @@ function Panel() {
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
-                ...(!get().blouse ? [['Clasp', clasp]] : []),
+                ...(get().cut === 'halter' ? [['Clasp', clasp]] : []),
                 ...(!get().skirt
                   ? [
                       ['Zipper', zip],
@@ -593,13 +620,13 @@ export function BoutiqueHUD() {
     if (!s.fallback) return
     const poster = document.querySelector<HTMLImageElement>('#opening')
     if (!poster) return
-    const key = (s.blouse ? 'blouse' : 'halter') + (s.skirt ? 'Skirt' : 'Shorts')
+    const key = s.cut + (s.skirt ? 'Skirt' : 'Shorts')
     const image = poster.dataset[key]
     if (image) poster.src = image
     poster.alt = items()
       .map((i) => i.name)
       .join(' with ')
-  }, [s.fallback, s.blouse, s.skirt])
+  }, [s.fallback, s.cut, s.skirt])
   useEffect(() => {
     const fn = () => fullscreen(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', fn)

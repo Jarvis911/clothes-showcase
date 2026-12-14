@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
 import { get, say, set } from '../store'
+import { camisole } from './Camisole'
 import { polkaBlouse, pleatedSkirt } from './Wardrobe'
 import { shorts } from './DenimShorts'
 import { halter } from './LaceHalterTop'
@@ -27,25 +28,28 @@ import {
 } from './model'
 // Cross sections control the shoulder, sternum, rib cage and hip contours.
 const profile = [
-  [0.95, 0.203, 0.134, -0.011],
-  [1.035, 0.215, 0.142, -0.01],
-  [1.1, 0.197, 0.128, -0.009],
-  [1.18, 0.16, 0.108, 0],
-  [1.24, 0.145, 0.099, 0],
-  [1.31, 0.15, 0.107, 0],
-  [1.36, 0.16, 0.115, 0.001],
-  [1.42, 0.174, 0.123, 0.001],
-  [1.47, 0.18, 0.12, 0],
-  [1.53, 0.205, 0.118, -0.001],
-  [1.575, 0.239, 0.102, -0.005],
-  [1.601, 0.249, 0.084, -0.007],
-  [1.616, 0.24, 0.077, -0.007],
-  [1.632, 0.164, 0.072, -0.007],
-  [1.644, 0.093, 0.063, -0.006],
-  [1.658, 0.07, 0.062, -0.005],
-  [1.695, 0.057, 0.056, 0],
-  [1.76, 0.051, 0.05, 0],
-  [1.86, 0.049, 0.049, 0],
+  [0.95, 0.186, 0.127, -0.01],
+  [1.01, 0.193, 0.131, -0.013],
+  [1.055, 0.182, 0.125, -0.012],
+  [1.105, 0.158, 0.112, -0.009],
+  [1.158, 0.132, 0.097, -0.003],
+  [1.215, 0.113, 0.084, 0],
+  [1.25, 0.114, 0.085, 0.001],
+  [1.305, 0.125, 0.094, 0.002],
+  [1.352, 0.141, 0.105, 0.004],
+  [1.414, 0.162, 0.116, 0.005],
+  [1.47, 0.171, 0.115, 0.002],
+  [1.511, 0.185, 0.11, -0.002],
+  [1.542, 0.211, 0.105, -0.004],
+  [1.586, 0.235, 0.094, -0.006],
+  [1.601, 0.237, 0.083, -0.007],
+  [1.615, 0.228, 0.076, -0.008],
+  [1.627, 0.18, 0.07, -0.008],
+  [1.64, 0.106, 0.067, -0.006],
+  [1.655, 0.078, 0.064, -0.005],
+  [1.68, 0.066, 0.061, -0.003],
+  [1.708, 0.063, 0.06, -0.002],
+  [1.77, 0.061, 0.059, -0.001],
 ]
 function section(y: number) {
   let i = 0
@@ -67,8 +71,8 @@ export function body(y: number, a: number): P {
   const x = width * sin(a),
     z = depth * cos(a) + offset
   const chest =
-    0.074 *
-    Math.exp(-(((Math.abs(x) - 0.086) / 0.082) ** 2 + ((y - 1.43) / 0.068) ** 2)) *
+    0.085 *
+    Math.exp(-(((Math.abs(x) - 0.078) / 0.073) ** 2 + ((y - 1.423) / 0.069) ** 2)) *
     Math.max(0, cos(a)) ** 0.36
   const shoulder = Math.exp(-(((y - 1.593) / 0.046) ** 2))
   const collar =
@@ -81,7 +85,7 @@ export function body(y: number, a: number): P {
     y,
     z +
       chest +
-      front * (0.005 * collar - 0.006 * sternum - 0.004 * navel + 0.012 * shoulder * sin(a) ** 2),
+      front * (0.007 * collar - 0.006 * sternum - 0.004 * navel + 0.012 * shoulder * sin(a) ** 2),
   ]
 }
 function jewelry(g: Parent) {
@@ -91,8 +95,8 @@ function jewelry(g: Parent) {
     const a = (t - 0.5) * tau,
       k = Math.max(0, cos(a))
     const y = 1.653 - 0.16 * k ** 3 + 0.012 * Math.abs(sin(a * 2))
-    const x = sin(a) * (0.069 + 0.079 * k),
-      z = cos(a) * (0.068 + 0.089 * k ** 1.8)
+    const x = sin(a) * (0.081 + 0.067 * k),
+      z = cos(a) * (0.075 + 0.082 * k ** 1.8)
     return [x, y, z]
   }
   const path = new T.CatmullRomCurve3(pts(130, pos).map((p) => new T.Vector3(...p)))
@@ -152,7 +156,7 @@ function jewelry(g: Parent) {
 }
 export function mannequin(root: Parent) {
   const base = group(root)
-  base.rotation.y = 0.433
+  base.rotation.y = 0.61
   const stand = group(base)
   cyl(stand, m.stone, 0, 0.035, 0, 0.245, 0.07)
   ring(stand, m.brass, 0, 0.06, 0, 0.236, 0.009)
@@ -170,33 +174,37 @@ export function mannequin(root: Parent) {
   })
   const g = group(base)
   // Offset the upper body from the hips for a natural dress-form tilt.
-  g.rotation.z = 0.052
-  g.position.x = 0.058
-  cyl(g, m.brass, 0, 0.717, 0, 0.015, 0.65)
+  g.rotation.z = 0.096
+  g.position.x = 0.115
+  // The stand stays plumb as the dress form tilts and slides up its post.
+  const post = cyl(base, m.brass, 0, 0.704, 0, 0.014, 0.58)
+
   const torso = group(g)
+  // A short, obliquely cut neck with a rolled rim and a planar cap.
+  const neckY = 1.727,
+    slope = 0.034
+  const lip = (a: number) => body(neckY - slope * cos(a), a)
   sheet(torso, m.ceramic, 112, 147, (u, v) => {
-    const a = u * tau,
-      y =
-        1.815 -
-        v * 0.855 -
-        0.041 * cos(a) * Math.exp(-v * 20) -
-        0.029 * Math.abs(sin(a)) ** 4 * Math.exp(-((v - 0.22) ** 2) / 0.003)
-    return body(y, a)
+    const a = tau * u
+    const y = neckY - (neckY - 0.96) * v - slope * cos(a) * Math.exp(-v * 12)
+    const [x, , z] = body(y, a)
+    const drop = 0.018 * Math.abs(sin(a)) ** 4 * Math.exp(-(((y - 1.59) / 0.06) ** 2))
+    return [x, y - drop, z]
   })
   sheet(torso, m.ceramic, 112, 8, (u, v) => {
-    const a = -tau * u,
-      r = 1 - v
-    const [x, y, z] = body(1.815 - 0.041 * cos(a), a)
-    return [x * r, 1.815 + (y - 1.815) * r + 0.001 * sin(v * Math.PI), z * r]
+    const a = -tau * u
+    const [x, y, z] = lip(a)
+    const r = 1 - v
+    return [x * r, neckY + (y - neckY) * r + 0.0016 * Math.min(1, v * 8), z * r]
   })
   for (const s of [-1, 1]) {
-    const thigh = group(torso, s * 0.101, 0.99, 0)
+    const thigh = group(torso, s * 0.092, 0.99, 0)
     thigh.rotation.z = s * 0.019
     sheet(thigh, m.ceramic, 64, 54, (u, v) => {
       const r = 1 - 0.27 * v ** 2.6 - 0.12 * v ** 26
-      return [0.105 * r * sin(u * tau), -0.308 * v, 0.128 * r * cos(u * tau) - 0.005]
+      return [0.094 * r * sin(u * tau), -0.269 * v, 0.116 * r * cos(u * tau) - 0.005]
     })
-    const end = cyl(thigh, m.ceramic, 0, -0.308, -0.005, 0.064, 0.001)
+    const end = cyl(thigh, m.ceramic, 0, -0.269, -0.005, 0.057, 0.001)
     end.scale.z = 1.22
   }
   // Keep indexed cross sections for the diffuse visibility bake.
@@ -209,6 +217,7 @@ export function mannequin(root: Parent) {
   })
   const lace = group(g),
     denim = group(g),
+    cami = group(g),
     blouse = group(g),
     skirt = group(g)
   // Keep each cut assembled between changes, but simulate only worn pieces.
@@ -227,16 +236,28 @@ export function mannequin(root: Parent) {
   })
   piece(denim, () => shorts(denim))
   piece(blouse, () => polkaBlouse(blouse, body))
+  piece(cami, () => camisole(cami, body))
   piece(skirt, () => pleatedSkirt(skirt))
   function dress() {
     const outfit = get()
-    lace.visible = !outfit.blouse
-    blouse.visible = outfit.blouse
+    lace.visible = outfit.cut === 'halter'
+    blouse.visible = outfit.cut === 'blouse'
+    cami.visible = outfit.cut === 'camisole'
     denim.visible = !outfit.skirt
     skirt.visible = outfit.skirt
+    // The fitted top is worn over a lower waistband. Keep the raw hem and
+    // the skirt hem in place as the rise changes.
+    const low = outfit.cut === 'camisole'
+    denim.scale.y = low ? 0.87 : 1
+    denim.scale.x = low ? 1.025 : 1
+    denim.scale.z = low ? 1.035 : 1
+    denim.position.y = low ? 0.115 : 0
+    skirt.scale.y = lace.visible ? 1 : 0.875
+    skirt.position.y = lace.visible ? 0 : 0.102
   }
   dress()
   frames.push((dt) => {
     g.position.y = T.MathUtils.damp(g.position.y, get().height, 10, dt)
+    post.position.y = 0.704 + g.position.y
   })
 }

@@ -4,8 +4,8 @@ import * as T from 'three'
 // CPU work only. The browser can exercise the actual GPU with ?benchmark=1.
 export function profile({ root, step, createPicker, createViewFilter, actions, set, get }) {
   const camera = new T.PerspectiveCamera(38, 1365 / 703, 0.003, 30)
-  const center = new T.Vector3(0, 1.292, 0)
-  camera.position.setFromSphericalCoords(2.119, Math.PI / 2 - 0.102, 0.229).add(center)
+  const center = new T.Vector3(0, 1.245, 0)
+  camera.position.setFromSphericalCoords(1.87, Math.PI / 2 - 0.21, 0.229).add(center)
   camera.lookAt(center)
   camera.updateMatrixWorld()
   const frustum = new T.Frustum().setFromProjectionMatrix(

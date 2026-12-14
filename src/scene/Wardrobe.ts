@@ -91,9 +91,9 @@ function ribbon(g: Parent) {
       t = v - 0.5
     const r = 0.003 * cos(15 * t + 2 * sin(a * 3)) * (0.24 + 0.76 * pinch) + 0.004 * t * t
     return [
-      (0.175 - 0.009 * t + r) * sin(a),
+      (0.151 - 0.017 * t + r) * sin(a),
       1.294 - t * (0.079 - 0.042 * pinch) - 0.006 * pinch + 0.005 * sin(a * 2),
-      (0.139 - 0.012 * t + r + 0.012 * pinch) * cos(a),
+      (0.128 - 0.017 * t + r + 0.012 * pinch) * cos(a),
     ]
   }
   sheet(belt, silk, 160, 20, band)
@@ -104,7 +104,7 @@ function ribbon(g: Parent) {
       return [x * (1 - 0.18 * t), y + (v ? 1 : -1) * 0.008 * t * t, z * (1 - 0.24 * t)]
     })
   merge(belt)
-  const bow = group(g, 0, 1.289, 0.157)
+  const bow = group(g, 0, 1.289, 0.146)
   for (const s of [-1, 1]) {
     // A continuous loop doubles back underneath itself. The bias folds
     // tighten at the knot and fan out towards the rounded end.
@@ -164,39 +164,33 @@ function ribbon(g: Parent) {
     bow.rotation.z = swing.step(0, dt)
   })
 }
-function silverDrop(g: Parent) {
+export function silverDrop(g: Parent, body: (y: number, a: number) => P) {
   const chain = group(g)
   const path = (t: number): P => {
     const a = (t - 0.5) * tau,
       k = Math.max(0, cos(a))
-    return [
-      0.074 * sin(a) * (1 + 0.78 * k),
-      1.658 - 0.126 * k ** 3 + 0.008 * Math.abs(sin(2 * a)),
-      0.074 * cos(a) + 0.081 * k ** 3,
-    ]
+    const y = 1.668 - 0.123 * k ** 6
+    // Keep the necklace close to the collar as the shoulder section widens.
+    const radius = body(y, PI / 2)[0]
+    const angle = k > 0 ? Math.asin(Math.min(1, 0.124 / radius) * sin(a)) : a
+    const [x, , z] = body(y, angle)
+    return [x + 0.003 * sin(angle), y, z + 0.004 * cos(angle)]
   }
   tube(chain, m.silver, 0.00088, pts(104, path), 160, 6)
   for (const s of [-1, 1])
     for (let i = 1; i <= 6; i++)
       ball(chain, i % 2 ? m.pearl : m.silver, ...path(0.5 + s * 0.029 * i), i % 2 ? 0.0034 : 0.0026)
+  const drop = group(chain, 0, 1.545, body(1.545, 0)[2] + 0.007)
   for (let i = 0; i < 5; i++)
-    ball(
-      chain,
-      m.pearl,
-      0.009 * sin(i * 1.257),
-      1.532 + 0.009 * cos(i * 1.257),
-      0.155,
-      0.0046,
-      0.005,
-      0.003,
-    )
-  ball(chain, m.silver, 0, 1.532, 0.159, 0.0045)
-  tube(chain, m.silver, 0.0011, [
-    [0, 1.529, 0.156],
-    [0.001, 1.517, 0.158],
-    [0.002, 1.509, 0.16],
+    ball(drop, m.pearl, 0.009 * sin((i * tau) / 5), 0.009 * cos((i * tau) / 5), 0, 0.0046, 0.005, 0.003)
+  ball(drop, m.silver, 0, 0, 0.003, 0.0045)
+  tube(drop, m.silver, 0.0011, [
+    [0, -0.003, 0.001],
+    [0.001, -0.017, 0.006],
+    [0.002, -0.031, 0.012],
   ])
-  ball(chain, m.pearl, 0.002, 1.506, 0.161, 0.0045, 0.007, 0.0045)
+  ball(drop, m.pearl, 0.002, -0.034, 0.013, 0.0045, 0.007, 0.0045)
+  merge(drop)
   merge(chain)
   action(chain, { name: 'Pearl drop pendant', info: 'Silver chain  ·  Five-petal pearl cluster' })
 }
@@ -289,8 +283,8 @@ export function polkaBlouse(g: Parent, body: (y: number, a: number) => P) {
     const a = (u - 0.5) * tau
     const broad = sin(12 * a + v * 0.84) + 0.45 * sin(19 * a - 1.5 * v) + 0.28 * sin(7 * a + 0.2)
     const r = 0.016 * v ** 1.3 * broad + 0.0026 * sin(49 * a + v * 2) * (1 - v) ** 3
-    const w = 0.148 + 0.142 * v ** 1.09 + r,
-      d = 0.112 + 0.122 * v + r
+    const w = 0.123 + 0.143 * v ** 1.09 + r,
+      d = 0.099 + 0.12 * v + r
     return [
       w * sin(a),
       1.284 - 0.326 * v + (0.011 * sin(8 * a) + 0.008 * cos(13 * a) + 0.006 * sin(3 * a)) * v ** 3,
@@ -316,12 +310,12 @@ export function polkaBlouse(g: Parent, body: (y: number, a: number) => P) {
     info: 'Gathered neckline  ·  Eyelet lace  ·  Black satin sash',
     item: () => items()[0],
   })
-  silverDrop(g)
+  silverDrop(g, body)
   ribbon(g)
   let previous = -1
   frames.push(() => {
-    const { top, blouse: active } = get()
-    if (!active || previous === top) return
+    const { top } = get()
+    if (previous === top) return
     previous = top
     cotton.color.set(dotColors[top]).multiplyScalar(1.22)
     piping.color.set(dotColors[top])
@@ -334,8 +328,8 @@ export function pleatedSkirt(g: Parent) {
     const a = tau * u,
       fold = a * 26 + 0.36 * v
     const r = (0.008 * sin(fold) + 0.003 * sin(fold * 2) + 0.0016 * sin(fold * 3)) * Math.min(1, v * 6)
-    const w = 0.177 + 0.087 * (1 - (1 - v) ** 2.3) + r
-    const d = 0.124 + 0.079 * (1 - (1 - v) ** 2.2) + r
+    const w = 0.147 + 0.108 * (1 - (1 - v) ** 2.3) + r
+    const d = 0.113 + 0.079 * (1 - (1 - v) ** 2.2) + r
     return [w * sin(a), 1.164 - 0.346 * v + 0.003 * sin(13 * a) * v ** 4, d * cos(a) - 0.006]
   }
   sheet(g, fabric, 260, 32, pleat, [8, 3])
@@ -345,9 +339,9 @@ export function pleatedSkirt(g: Parent) {
     104,
     6,
     (u, v) => [
-      (0.178 + 0.01 * v) * sin(tau * u),
+      (0.142 + 0.022 * v) * sin(tau * u),
       1.18 - 0.038 * v,
-      (0.124 + 0.011 * v) * cos(tau * u) - 0.006,
+      (0.111 + 0.014 * v) * cos(tau * u) - 0.006,
     ],
     [8, 0.3],
   )

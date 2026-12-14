@@ -13,7 +13,14 @@ html = html.replace(
   /<script type="module" crossorigin src="([^"]+)"><\/script>/,
   (_, path) => '<script type="module">' + read(path).replace(/<\/script/gi, '<\\/script') + '</script>',
 )
-for (const file of ['opening', 'blouse-skirt', 'halter-shorts', 'halter-skirt']) {
+for (const file of [
+  'opening',
+  'camisole-skirt',
+  'blouse-shorts',
+  'blouse-skirt',
+  'halter-shorts',
+  'halter-skirt',
+]) {
   const path = file + '.jpg'
   html = html.replaceAll(
     './' + path,

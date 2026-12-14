@@ -38,8 +38,8 @@ export function shorts(g: Parent) {
   })
   const twill = (u: number, v: number, r = 0.0): P => {
     const a = u * PI,
-      w = 0.171 + 0.043 * sin(v * 2.14) + 0.009 * v,
-      d = 0.123 + 0.029 * sin(v * 2.29) + 0.007 * v
+      w = 0.145 + 0.054 * sin(v * 2.14) + 0.009 * v,
+      d = 0.109 + 0.032 * sin(v * 2.29) + 0.007 * v
     const ripple =
       0.002 * cos(a * 16 + v * 9) * v +
       0.0028 * sin(v * 40 + a * 8 + sin(a * 13)) * v * (1 - u) ** 3 +
@@ -179,14 +179,14 @@ export function shorts(g: Parent) {
     m.jean,
     10,
     19,
-    (u, v) => [(u - 0.5) * 0.029, 1.111 - 0.111 * v, 0.15 + 0.012 * sin(v * 2.46)],
+    (u, v) => [(u - 0.5) * 0.029, 1.111 - 0.111 * v, 0.137 + 0.012 * sin(v * 2.46)],
     [0.16, 0.51],
   )
   const pull = group(fly)
   box(pull, m.brass, 0, -0.007, 0.003, 0.008, 0.017, 0.004, 0.0015)
   ring(pull, m.silver, 0, -0.016, 0.003, 0.003, 0.001, false)
   const teeth = batch(fly, new T.BoxGeometry(0.003, 0.0016, 0.002), m.brass, 86, () => {})
-  const button = group(pants, 0, 1.128, 0.137)
+  const button = group(pants, 0, 1.128, 0.121)
   cyl(button, m.silver, 0, 0, 0, 0.01, 0.006).rotation.x = PI / 2
   ring(button, m.brass, 0, 0, 0.003, 0.0083, 0.0007, false)
   const logo = mat('#ded9cf', { map: label(['R'], '#dbcdbb', '#59493c', 128, 128), metalness: 0.55 })
@@ -226,15 +226,15 @@ export function shorts(g: Parent) {
       matrix.makeTranslation(
         (j % 2 ? 1 : -1) * (0.0019 + 0.017 * split),
         1.108 - v * 0.113,
-        0.149 + 0.008 * sin(v * 2.8),
+        0.134 + 0.008 * sin(v * 2.8),
       )
       teeth.setMatrixAt(j, matrix)
     }
     teeth.instanceMatrix.needsUpdate = true
     teeth.boundingSphere = null
-    pull.position.set(-0.005, 1.108 - (1 - t) * 0.112, 0.155 + 0.008 * sin((1 - t) * 2.8))
+    pull.position.set(-0.005, 1.108 - (1 - t) * 0.112, 0.14 + 0.008 * sin((1 - t) * 2.8))
   })
-  const care = group(pants, 0, 1.187, -0.132)
+  const care = group(pants, 0, 1.175, -0.114)
   const satin = mat('#ffffff', {
     map: label(['Atelier Rosée', 'S    /    36', '99% COTTON', '1% ELASTANE', 'WASH COLD']),
     side: T.DoubleSide,
@@ -248,6 +248,7 @@ export function shorts(g: Parent) {
   action(care, { name: 'Woven care label', click: tag, touch: () => (hover = 1.7) })
   frames.push((dt) => {
     hover -= dt
+    care.visible = get().cut !== 'camisole'
     care.rotation.x = T.MathUtils.damp(care.rotation.x, get().tag || hover > 0 ? -0.1 : -2.93, 10, dt)
   })
 }

@@ -1,3 +1,4 @@
+import camiLight from './camiLight.json'
 import blouseLight from './blouseLight.json'
 import visibility from './visibility.json'
 import * as T from 'three'
@@ -172,11 +173,15 @@ export function build() {
     o.geometry.setAttribute('color', original)
     if (index === 1) {
       const dressed = light(o, blouseLight[0])
-      let previous = false
+      const camisole = light(o, camiLight[0])
+      let previous = 'halter'
       frames.push(() => {
-        if (get().blouse === previous) return
-        previous = get().blouse
-        o.geometry.setAttribute('color', previous ? dressed : original)
+        if (get().cut === previous) return
+        previous = get().cut
+        o.geometry.setAttribute(
+          'color',
+          previous === 'camisole' ? camisole : previous === 'blouse' ? dressed : original,
+        )
       })
     }
   })

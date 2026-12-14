@@ -53,7 +53,7 @@ function point(
     dy: 0,
     dz: 0,
     shoulder: 0.012 * Math.exp(-(((bodyY - 1.593) / 0.046) ** 2)),
-    chest: 0.074 * Math.exp(-(((bodyY - 1.43) / 0.068) ** 2)),
+    chest: 0.085 * Math.exp(-(((bodyY - 1.423) / 0.069) ** 2)),
     sternum: 0.006 * Math.exp(-(((bodyY - 1.51) / 0.088) ** 2)),
     navel: 0.004 * Math.exp(-(((bodyY - 1.194) / 0.006) ** 2)),
     x: 0,
@@ -70,9 +70,9 @@ function pose(p: ReturnType<typeof point>, opening: number) {
   let z = p.depth * ca + p.offset
   if (ca > 0) {
     const ax = Math.abs(x)
-    const chest = p.chest * Math.exp(-(((ax - 0.086) / 0.082) ** 2)) * ca ** 0.36
+    const chest = p.chest * Math.exp(-(((ax - 0.078) / 0.073) ** 2)) * ca ** 0.36
     const collar =
-      0.005 * Math.exp(-(((p.bodyY - 1.582 - 0.11 * ax) / 0.011) ** 2)) * Math.min(1, ax * 11)
+      0.007 * Math.exp(-(((p.bodyY - 1.582 - 0.11 * ax) / 0.011) ** 2)) * Math.min(1, ax * 11)
     z +=
       chest +
       ca *
@@ -253,10 +253,10 @@ export function halter(g: Parent, section: Section) {
       strap: P[] = [
         [anchor.x, anchor.y, anchor.z],
         [0.101, 1.586, 0.096],
-        [0.069, 1.643, 0.045],
-        [0.062, 1.665, -0.017],
-        [0.046, 1.674, -0.052],
-        [0, 1.671, -0.063],
+        [0.078, 1.642, 0.049],
+        [0.077, 1.664, -0.018],
+        [0.054, 1.673, -0.055],
+        [0, 1.671, -0.074],
       ]
     tube(bindings, m.trim, 0.0032, strap)
     stitches(bindings, strap, m.pearl, 0.0028, 0.00035)
@@ -266,11 +266,11 @@ export function halter(g: Parent, section: Section) {
       0.0035,
       pts(38, (u) => {
         const a = 1.85 + u * 1.31
-        return [0.168 * sin(a), 1.364 - 0.01 * sin(3 * u), 0.124 * cos(a)]
+        return [0.154 * sin(a), 1.364 - 0.01 * sin(3 * u), 0.116 * cos(a)]
       }),
     )
     tube(bindings, m.trim, 0.003, [
-      [0, 1.671, -0.063],
+      [0, 1.671, -0.074],
       [0.03, 1.695, -0.078],
       [0.057, 1.676, -0.082],
       [0.01, 1.671, -0.073],

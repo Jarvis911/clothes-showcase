@@ -32,7 +32,8 @@ try {
   // The original bake belongs to the lace and denim set.
   const { set } = await server.ssrLoadModule('/src/store.ts')
   const blouse = process.argv.includes('--blouse')
-  set({ blouse, skirt: false })
+  const cami = process.argv.includes('--camisole')
+  set({ cut: cami ? 'camisole' : blouse ? 'blouse' : 'halter', skirt: false })
   model.init()
   const root = new T.Group()
   mannequin(root)
@@ -46,9 +47,11 @@ try {
     if (!o.isMesh || o.isInstancedMesh || !o.material.visible) return
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
     if (
-      blouse
-        ? o.userData.poplin || (o.material === m.ceramic && targets.length === 0)
-        : [m.ceramic, m.jean, m.lined, m.cotton].includes(o.material)
+      cami
+        ? o.material === m.ceramic && targets.length === 0
+        : blouse
+          ? o.userData.poplin || (o.material === m.ceramic && targets.length === 0)
+          : [m.ceramic, m.jean, m.lined, m.cotton].includes(o.material)
     )
       targets.push({
         g,
@@ -64,7 +67,8 @@ try {
       })
     const geom = g.index ? g.toNonIndexed() : g
     for (const key of Object.keys(geom.attributes)) if (key !== 'position') geom.deleteAttribute(key)
-    if (o.material === m.cotton) lace.push(geom)
+    if (o.userData.trim) return
+    if (o.material === m.cotton || o.material.transparent) lace.push(geom)
     else all.push(geom)
   })
   const bvh = new MeshBVH(mergeGeometries(all)),
@@ -105,7 +109,11 @@ try {
     console.log(id, data.length, Math.round(data.reduce((a, b) => a + b, 0) / data.length))
   }
   fs.writeFileSync(
-    blouse ? 'src/scene/blouseLight.json' : 'src/scene/visibility.json',
+    cami
+      ? 'src/scene/camiLight.json'
+      : blouse
+        ? 'src/scene/blouseLight.json'
+        : 'src/scene/visibility.json',
     JSON.stringify(results),
   )
 } finally {

@@ -1168,3 +1168,23 @@ input:focus-visible,
     font-size: 10px;
   }
 }
+
+.cuts[aria-label='Top'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.cuts[aria-label='Top'] button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 66px;
+  font-size: 12px;
+}
+@media (max-width: 729px), (max-height: 560px) {
+  .cuts[aria-label='Top'] button {
+    min-height: 55px;
+    font-size: 11px;
+  }
+  .cuts[aria-label='Top'] svg {
+    height: 26px;
+  }
+}
