@@ -39,7 +39,7 @@ try {
     selectFabric,
     selectLook,
     selectTop,
-    selectSkirt,
+    selectBottom,
     items,
     add,
     parseBag,
@@ -54,7 +54,7 @@ try {
     selectFabric('shorts', shorts)
     assert.equal(get().look, i)
   }
-  selectLook(2)
+  selectLook(6)
   selectFabric('top', 0)
   selectFabric('shorts', 0)
   add(...items())
@@ -114,27 +114,35 @@ try {
     })
     return names
   }
-  for (const cut of ['camisole', 'halter', 'blouse'])
-    for (const skirt of [false, true]) {
+  for (const cut of Object.keys(store.tops))
+    for (const bottom of Object.keys(store.bottoms)) {
       selectTop(cut)
-      selectSkirt(skirt)
+      selectBottom(bottom)
       step()
       const names = visibleActions()
-      assert.equal(names.has('Off-shoulder dot blouse'), cut === 'blouse')
-      assert.equal(names.has('Swiss-dot lace halter'), cut === 'halter')
-      assert.equal(names.has('Satin bow'), cut === 'blouse')
+      for (const [key, label] of Object.entries({
+        camisole: 'Floral lace camisole',
+        blouse: 'Off-shoulder dot blouse',
+        halter: 'Swiss-dot lace halter',
+        organza: 'Sheer puff top',
+        sash: 'Polka-dot sash blouse',
+        tailored: 'Button-front set',
+        ruche: 'Ruched button blouse',
+      }))
+        assert.equal(names.has(label), cut === key, label)
+      assert.equal(names.has('Mini shoulder bag'), cut === 'tailored')
+      assert.equal(names.has('Satin bow'), cut === 'blouse' || cut === 'sash')
       assert.equal(names.has('Unfasten pearl clasp'), cut === 'halter')
-      assert.equal(names.has('Pleated skirt'), skirt)
-      assert.equal(names.has('Raw-hem denim shorts'), !skirt)
-      assert.equal(names.has('Unzip fly'), !skirt)
-      assert.equal(names.has('Floral lace camisole'), cut === 'camisole')
-      assert.equal(
-        items()[0].name,
-        cut === 'camisole' ? 'Lace Cami' : cut === 'blouse' ? 'Dot Blouse' : 'Lace Halter',
-      )
-      assert.equal(items()[1].name, skirt ? 'Pleated Skirt' : 'Denim Shorts')
+      assert.equal(names.has('Pleated skirt'), bottom === 'skirt')
+      assert.equal(names.has('Denim mini'), bottom === 'mini')
+      assert.equal(names.has('Raw-hem denim shorts'), bottom === 'shorts')
+      assert.equal(names.has('Unzip fly'), bottom === 'shorts')
+      assert.equal(items()[0].name, store.tops[cut].name)
+      assert.equal(items()[1].name, store.bottoms[bottom].name)
     }
-  assert.equal(products.size, 38)
+  selectLook(5)
+  step()
+  assert.equal(products.size, 43)
   assert.equal(model.hotspots.length, 6)
   const camera = new T.PerspectiveCamera(38, 1160 / 750, 0.003, 30)
   const center = new T.Vector3(0, 1.245, 0)
@@ -146,7 +154,7 @@ try {
   selectLook(0)
   step()
   assert.equal(name(pick(-0.065, 0.2).a), 'Floral lace camisole')
-  selectLook(2)
+  selectLook(6)
   step()
   assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Swiss-dot lace halter')
   for (const { o, p, a } of model.hotspots) {

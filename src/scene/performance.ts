@@ -12,7 +12,7 @@ export function reduceCost(root: T.Group) {
   root.traverse((o) => {
     if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshPhysicalMaterial)) return
     const a = o.material
-    if (a.transparent || o.userData.poplin || o.userData.camisole) return
+    if (a.transparent || o.userData.poplin || o.userData.camisole || o.userData.collection) return
     if (a.metalness > 0.15 || a.clearcoat >= 0.9) return
     if ([m.cotton, m.lined, m.jean, m.ceramic, m.brass, m.silver, m.pearl, m.trim].includes(a)) return
     if (!variants.has(a)) {

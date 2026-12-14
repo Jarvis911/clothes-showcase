@@ -46,6 +46,45 @@ async function run() {
         await page.getByRole('button', { name: 'Lace cami', exact: true }).getAttribute('aria-pressed'),
         'true',
       )
+      if (fallback) {
+        const cuts = ['camisole', 'blouse', 'halter', 'tailored', 'organza', 'sash', 'ruche']
+        const labels = [
+          'Lace cami',
+          'Dot blouse',
+          'Lace halter',
+          'Button set',
+          'Sheer puff',
+          'Dot sash',
+          'Ruched',
+        ]
+        for (const [i, cut] of cuts.entries()) {
+          await choose(labels[i])
+          for (const [base, label] of [
+            ['shorts', 'Shorts'],
+            ['skirt', 'Pleated skirt'],
+            ['mini', 'Denim mini'],
+          ]) {
+            await choose(label)
+            const file = cut === 'camisole' && base === 'shorts' ? 'opening' : cut + '-' + base
+            await page.waitForFunction(
+              (file) => document.querySelector('#opening').src.endsWith('/' + file + '.jpg'),
+              file,
+            )
+            await page.locator('#opening').evaluate((img) => img.decode())
+          }
+        }
+      }
+      await choose('Button set')
+      await choose('Denim mini')
+      await choose('Claret')
+      await tap('text=Add look to bag')
+      const pair = await page.locator('.drawer').innerText()
+      for (const label of ['Button Top + Bag', 'Claret', 'Denim Mini', 'Stonewash', '$186'])
+        assert.ok(pair.includes(label))
+      await tap('text=Remove')
+      await tap('text=Remove')
+      await choose('Close')
+      await tap('.styleButton')
       await choose('Dot blouse')
       await choose('Pleated skirt')
       if (fallback)

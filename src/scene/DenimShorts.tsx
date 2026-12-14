@@ -248,7 +248,7 @@ export function shorts(g: Parent) {
   action(care, { name: 'Woven care label', click: tag, touch: () => (hover = 1.7) })
   frames.push((dt) => {
     hover -= dt
-    care.visible = get().cut !== 'camisole'
+    care.visible = get().cut === 'halter'
     care.rotation.x = T.MathUtils.damp(care.rotation.x, get().tag || hover > 0 ? -0.1 : -2.93, 10, dt)
   })
 }

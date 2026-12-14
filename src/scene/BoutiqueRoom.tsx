@@ -180,7 +180,7 @@ export function build() {
         previous = get().cut
         o.geometry.setAttribute(
           'color',
-          previous === 'camisole' ? camisole : previous === 'blouse' ? dressed : original,
+          previous === 'camisole' ? camisole : previous === 'halter' ? original : dressed,
         )
       })
     }

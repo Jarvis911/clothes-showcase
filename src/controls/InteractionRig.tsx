@@ -54,7 +54,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
       return a.distanceTo(b)
     }
     const unsub = useShop.subscribe((s, p) => {
-      if (s.cut !== p.cut || s.skirt !== p.skirt) {
+      if (s.cut !== p.cut || s.bottom !== p.bottom) {
         gl.shadowMap.needsUpdate = true
         tip.style.display = 'none'
         invalidate()
@@ -374,7 +374,10 @@ export function InteractionRig({ root }: { root: T.Group }) {
       mobile = size.width < 730,
       sheet = s.mode === 'Studio' && (s.panel === 'style' || s.panel === 'light'),
       stacked = sheet && mobile && size.height > size.width,
-      sheetHeight = Math.min(365, size.height - 104),
+      sheetHeight = Math.min(
+        s.panel === 'style' ? (size.height <= 710 ? 412 : 477) : 365,
+        size.height - 104,
+      ),
       space = Math.max(160, size.height - sheetHeight - 55),
       landscape = size.height <= 540 && size.width > size.height
     const ease = snap || rig.reduced.matches ? 1 : 1 - Math.exp(-Math.min(0.32, dt) * 10)
@@ -401,7 +404,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
           s.detail
             ? s.zoom
             : stacked
-              ? Math.min(3.88, Math.max(2.96, (1.64 * size.height) / space))
+              ? Math.min(5.25, Math.max(2.96, (1.48 * size.height) / space))
               : rig.distance * (mobile ? 1.18 : 1),
           Math.PI / 2 - rig.pitch,
           rig.yaw + testYaw,
@@ -416,7 +419,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
     camera.fov = T.MathUtils.lerp(camera.fov, fov, ease)
     // Keep the model above the phone's color sheet. A view offset keeps
     // the inspection plane parallel to the screen in landscape, too.
-    const offsetY = stacked ? Math.min(size.height * 0.25, (sheetHeight - 35) / 2) : 0
+    const offsetY = stacked ? Math.min(size.height * 0.34, (sheetHeight - 42) / 2) : 0
     const offsetX =
       (landscape && (sheet || s.detail)) || (sheet && !mobile && size.width < 1040)
         ? size.width * 0.19

@@ -13,15 +13,7 @@ html = html.replace(
   /<script type="module" crossorigin src="([^"]+)"><\/script>/,
   (_, path) => '<script type="module">' + read(path).replace(/<\/script/gi, '<\\/script') + '</script>',
 )
-for (const file of [
-  'opening',
-  'camisole-skirt',
-  'blouse-shorts',
-  'blouse-skirt',
-  'halter-shorts',
-  'halter-skirt',
-]) {
-  const path = file + '.jpg'
+for (const path of fs.readdirSync('dist').filter((p) => p.endsWith('.jpg'))) {
   html = html.replaceAll(
     './' + path,
     'data:image/jpeg;base64,' + fs.readFileSync('dist/' + path).toString('base64'),

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
-import { dotColors, get, items, skirtColors } from '../store'
+import { dotColors, get, items, skirtColors, tops } from '../store'
 import { canvas } from '../textures/ProceduralFabricMaps'
 import {
   P,
@@ -25,15 +25,15 @@ import {
 
 // A repeat in physical fabric space. The rows stagger so the print stays
 // evenly spaced along the bias, including the gathered parts of the sleeves.
-function dotPrint() {
+function dotPrint(ground?: string) {
   return canvas(512, 512, (c) => {
-    c.fillStyle = '#fff'
+    c.fillStyle = ground || '#fff'
     c.fillRect(0, 0, 512, 512)
-    c.fillStyle = '#09070c'
+    c.fillStyle = ground ? '#fff' : '#09070c'
     for (let row = 0; row < 8; row++)
       for (let i = 0; i < 6; i++) {
         c.beginPath()
-        c.arc(((i + 0.25 + 0.5 * (row % 2)) * 512) / 6, (row + 0.5) * 64, 10.6, 0, tau)
+        c.arc(((i + 0.25 + 0.5 * (row % 2)) * 512) / 6, (row + 0.5) * 64, ground ? 9 : 10.6, 0, tau)
         c.fill()
       }
     c.fillStyle = 'rgba(0,0,0,.028)'
@@ -162,6 +162,10 @@ function ribbon(g: Parent) {
   )
   frames.push((dt) => {
     bow.rotation.z = swing.step(0, dt)
+    const sash = get().cut === 'sash'
+    bow.scale.set(sash ? 0.8 : 1, sash ? 1.32 : 1, sash ? 1.18 : 1)
+    if (sash) silk.color.set(tops.sash.palette[get().top]).multiplyScalar(1.37)
+    else silk.color.set('#100e17')
   })
 }
 export function silverDrop(g: Parent, body: (y: number, a: number) => P) {
@@ -196,8 +200,10 @@ export function silverDrop(g: Parent, body: (y: number, a: number) => P) {
 }
 
 export function polkaBlouse(g: Parent, body: (y: number, a: number) => P) {
+  const light = dotPrint(),
+    dark = tops.sash.palette.map((c) => dotPrint(c))
   const cotton = mat('#fffefa', {
-    map: dotPrint(),
+    map: light,
     side: T.DoubleSide,
     roughness: 0.82,
     sheen: 0.18,
@@ -305,20 +311,23 @@ export function polkaBlouse(g: Parent, body: (y: number, a: number) => P) {
     if (o instanceof T.Mesh && o.material === cotton) o.userData.poplin = true
   })
   action(blouse, {
-    name: 'Off-shoulder dot blouse',
+    name: () => (get().cut === 'sash' ? 'Polka-dot sash blouse' : 'Off-shoulder dot blouse'),
     fabric: 'Cotton poplin',
-    info: 'Gathered neckline  ·  Eyelet lace  ·  Black satin sash',
+    info: 'Gathered neckline  ·  Eyelet lace  ·  Satin sash',
     item: () => items()[0],
   })
   silverDrop(g, body)
   ribbon(g)
   let previous = -1
   frames.push(() => {
-    const { top } = get()
-    if (previous === top) return
-    previous = top
-    cotton.color.set(dotColors[top]).multiplyScalar(1.22)
-    piping.color.set(dotColors[top])
+    const { top, cut } = get()
+    const darkGround = cut === 'sash'
+    const variant = top + (darkGround ? 4 : 0)
+    if (variant === previous) return
+    previous = variant
+    cotton.map = darkGround ? dark[top] : light
+    cotton.color.set(darkGround ? '#ffffff' : dotColors[top]).multiplyScalar(1.22)
+    piping.color.set(darkGround ? tops.sash.palette[top] : dotColors[top])
   })
 }
 

@@ -33,7 +33,7 @@ try {
   const { set } = await server.ssrLoadModule('/src/store.ts')
   const blouse = process.argv.includes('--blouse')
   const cami = process.argv.includes('--camisole')
-  set({ cut: cami ? 'camisole' : blouse ? 'blouse' : 'halter', skirt: false })
+  set({ cut: cami ? 'camisole' : blouse ? 'blouse' : 'halter', bottom: 'shorts' })
   model.init()
   const root = new T.Group()
   mannequin(root)

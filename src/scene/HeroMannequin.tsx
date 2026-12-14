@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
 import { get, say, set } from '../store'
+import { buttonTop, organza, denimMini } from './Collection'
 import { camisole } from './Camisole'
 import { polkaBlouse, pleatedSkirt } from './Wardrobe'
 import { shorts } from './DenimShorts'
@@ -219,6 +220,9 @@ export function mannequin(root: Parent) {
     denim = group(g),
     cami = group(g),
     blouse = group(g),
+    buttons = group(g),
+    puff = group(g),
+    mini = group(g),
     skirt = group(g)
   // Keep each cut assembled between changes, but simulate only worn pieces.
   function piece(target: T.Group, build: () => void) {
@@ -238,20 +242,32 @@ export function mannequin(root: Parent) {
   piece(blouse, () => polkaBlouse(blouse, body))
   piece(cami, () => camisole(cami, body))
   piece(skirt, () => pleatedSkirt(skirt))
+  piece(buttons, () => buttonTop(buttons, body))
+  piece(puff, () => organza(puff, body))
+  piece(mini, () => denimMini(mini))
+  for (const garment of [buttons, puff, mini])
+    garment.traverse((o) => {
+      if (o instanceof T.Mesh) o.userData.collection = true
+    })
   function dress() {
     const outfit = get()
     lace.visible = outfit.cut === 'halter'
-    blouse.visible = outfit.cut === 'blouse'
+    blouse.visible = outfit.cut === 'blouse' || outfit.cut === 'sash'
+    buttons.visible = outfit.cut === 'tailored' || outfit.cut === 'ruche'
+    puff.visible = outfit.cut === 'organza'
+    mini.visible = outfit.bottom === 'mini'
     cami.visible = outfit.cut === 'camisole'
-    denim.visible = !outfit.skirt
-    skirt.visible = outfit.skirt
+    denim.visible = outfit.bottom === 'shorts'
+    skirt.visible = outfit.bottom === 'skirt'
     // The fitted top is worn over a lower waistband. Keep the raw hem and
     // the skirt hem in place as the rise changes.
-    const low = outfit.cut === 'camisole'
+    const low = cami.visible || buttons.visible
     denim.scale.y = low ? 0.87 : 1
     denim.scale.x = low ? 1.025 : 1
     denim.scale.z = low ? 1.035 : 1
     denim.position.y = low ? 0.115 : 0
+    mini.scale.y = low ? 0.86 : 1
+    mini.position.y = low ? 0.124 : 0
     skirt.scale.y = lace.visible ? 1 : 0.875
     skirt.position.y = lace.visible ? 0 : 0.102
   }

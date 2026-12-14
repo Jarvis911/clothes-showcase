@@ -17,18 +17,81 @@ export const dots = ['Porcelain White', 'Rose Mist', 'Powder Blue', 'Buttercream
 export const pleats = ['Onyx', 'Oat Milk', 'Mocha']
 export const dotColors = ['#fffefa', '#f5c6d2', '#c0def0', '#ffebb0']
 export const skirtColors = ['#25232b', '#eee5d5', '#926d5c']
-export type Cut = 'camisole' | 'blouse' | 'halter'
 export const silkColors = ['#15141e', '#58263d', '#232d51', '#75877c']
 export const silk = ['Black Pearl', 'Bordeaux', 'Midnight', 'Sage']
+const darks = ['Ink Navy', 'Black', 'Claret', 'Pine']
+const darkColors = ['#182544', '#18161e', '#612440', '#214444']
+export const tops = {
+  camisole: { label: 'Lace cami', name: 'Lace Cami', price: 92, shades: silk, palette: silkColors },
+  blouse: { label: 'Dot blouse', name: 'Dot Blouse', price: 86, shades: dots, palette: dotColors },
+  halter: {
+    label: 'Lace halter',
+    name: 'Lace Halter',
+    price: 86,
+    shades: lace,
+    palette: colors.slice(0, 4),
+  },
+  tailored: {
+    label: 'Button set',
+    name: 'Button Top + Bag',
+    price: 118,
+    shades: darks,
+    palette: ['#1c2c49', ...darkColors.slice(1)],
+  },
+  organza: {
+    label: 'Sheer puff',
+    name: 'Organza Puff',
+    price: 94,
+    shades: darks,
+    palette: ['#17193b', ...darkColors.slice(1)],
+  },
+  sash: {
+    label: 'Dot sash',
+    name: 'Dot Sash',
+    price: 88,
+    shades: darks,
+    palette: ['#191933', ...darkColors.slice(1)],
+  },
+  ruche: {
+    label: 'Ruched',
+    name: 'Ruched Blouse',
+    price: 88,
+    shades: ['Chalk White', 'Rose Mist', 'Pistachio', 'Lilac'],
+    palette: ['#fffef5', '#edc3cb', '#c7d7b4', '#c5b7e4'],
+  },
+}
+export const bottoms = {
+  shorts: { label: 'Shorts', name: 'Denim Shorts', price: 62, shades: denim, palette: colors.slice(4) },
+  skirt: {
+    label: 'Pleated skirt',
+    name: 'Pleated Skirt',
+    price: 72,
+    shades: pleats,
+    palette: skirtColors,
+  },
+  mini: {
+    label: 'Denim mini',
+    name: 'Denim Mini',
+    price: 68,
+    shades: ['Stonewash', 'Indigo', 'Charcoal'],
+    palette: ['#96a6b2', '#486685', '#44424b'],
+  },
+}
+export type Cut = keyof typeof tops
+export type Bottom = keyof typeof bottoms
 export const looks = [
-  ['Nocturne', 0, 0, 'camisole', false],
-  ['Belle Époque', 0, 0, 'blouse', false],
-  ['Sea Whisper', 0, 0, 'halter', false],
-  ['Rosewater', 1, 1, 'halter', false],
-  ['Café Crème', 3, 2, 'blouse', true],
-  ['Vanilla Sky', 2, 0, 'halter', false],
-  ['After Hours', 3, 2, 'halter', false],
-] as const
+  ['Nocturne', 0, 0, 'camisole', 'shorts'],
+  ['Rive Gauche', 0, 0, 'tailored', 'skirt'],
+  ['Minuit', 0, 0, 'organza', 'mini'],
+  ['Étoile', 0, 0, 'sash', 'mini'],
+  ['Lumière', 0, 0, 'ruche', 'shorts'],
+  ['Belle Époque', 0, 0, 'blouse', 'shorts'],
+  ['Sea Whisper', 0, 0, 'halter', 'shorts'],
+  ['Rosewater', 1, 1, 'halter', 'shorts'],
+  ['Café Crème', 3, 2, 'blouse', 'skirt'],
+  ['Vanilla Sky', 2, 0, 'halter', 'shorts'],
+  ['After Hours', 3, 2, 'halter', 'shorts'],
+] as const satisfies ReadonlyArray<readonly [string, number, number, Cut, Bottom]>
 type State = {
   mode: Mode
   night: boolean
@@ -37,7 +100,7 @@ type State = {
   tilt: number
   audio: boolean
   cut: Cut
-  skirt: boolean
+  bottom: Bottom
   top: number
   shorts: number
   look: number
@@ -93,7 +156,7 @@ export const useShop = create<State>(() => ({
   tilt: 32,
   audio: false,
   cut: 'camisole',
-  skirt: false,
+  bottom: 'shorts',
   top: 0,
   shorts: 0,
   look: 0,
@@ -117,16 +180,14 @@ export const useShop = create<State>(() => ({
 }))
 export const get = useShop.getState,
   set = useShop.setState
-export const items = (): Item[] => [
-  get().cut === 'camisole'
-    ? { name: 'Lace Cami', shade: silk[get().top], price: 92 }
-    : get().cut === 'blouse'
-      ? { name: 'Dot Blouse', shade: dots[get().top], price: 86 }
-      : { name: 'Lace Halter', shade: lace[get().top], price: 86 },
-  get().skirt
-    ? { name: 'Pleated Skirt', shade: pleats[get().shorts], price: 72 }
-    : { name: 'Denim Shorts', shade: denim[get().shorts], price: 62 },
-]
+export function items(): Item[] {
+  const { cut, bottom, top, shorts } = get()
+  const product = (
+    { name, price, shades }: (typeof tops)[Cut] | (typeof bottoms)[Bottom],
+    i: number,
+  ) => ({ name, price, shade: shades[i] })
+  return [product(tops[cut], top), product(bottoms[bottom], shorts)]
+}
 let timeout = 0,
   ctx: AudioContext
 export function chime(freq = 830) {
@@ -169,17 +230,17 @@ useShop.subscribe((state, prev) => {
   }
 })
 export function selectLook(look: number) {
-  const [, top, shorts, cut, skirt] = looks[look]
-  set({ look, top, shorts, cut, skirt })
+  const [, top, shorts, cut, bottom] = looks[look]
+  set({ look, top, shorts, cut, bottom })
 }
 export function matchesLook(
   look: number,
-  { top, shorts, cut, skirt }: Pick<State, 'top' | 'shorts' | 'cut' | 'skirt'>,
+  { top, shorts, cut, bottom }: Pick<State, 'top' | 'shorts' | 'cut' | 'bottom'>,
 ) {
   const [, t, b, d, p] = looks[look]
-  return top === t && shorts === b && cut === d && skirt === p
+  return top === t && shorts === b && cut === d && bottom === p
 }
-function style(changes: Partial<Pick<State, 'top' | 'shorts' | 'cut' | 'skirt'>>) {
+function style(changes: Partial<Pick<State, 'top' | 'shorts' | 'cut' | 'bottom'>>) {
   const outfit = { ...get(), ...changes }
   const match = looks.findIndex((_, i) => matchesLook(i, outfit))
   set({ ...changes, look: match < 0 ? get().look : match })
@@ -187,8 +248,8 @@ function style(changes: Partial<Pick<State, 'top' | 'shorts' | 'cut' | 'skirt'>>
 export function selectTop(cut: Cut) {
   if (get().cut !== cut) style({ cut, top: 0 })
 }
-export function selectSkirt(skirt: boolean) {
-  if (get().skirt !== skirt) style({ skirt, shorts: 0 })
+export function selectBottom(bottom: Bottom) {
+  if (get().bottom !== bottom) style({ bottom, shorts: 0 })
 }
 export function selectFabric(part: 'top' | 'shorts', index: number) {
   style({ [part]: index })

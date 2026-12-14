@@ -1107,8 +1107,8 @@ input:focus-visible,
 
 .cuts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 .cuts button {
   border-radius: 12px;
@@ -1169,22 +1169,41 @@ input:focus-visible,
   }
 }
 
-.cuts[aria-label='Top'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-.cuts[aria-label='Top'] button {
+.cuts button {
   flex-direction: column;
   gap: 2px;
   min-height: 66px;
   font-size: 12px;
 }
 @media (max-width: 729px), (max-height: 560px) {
-  .cuts[aria-label='Top'] button {
+  .cuts button {
     min-height: 55px;
     font-size: 11px;
   }
-  .cuts[aria-label='Top'] svg {
+  .cuts svg {
     height: 26px;
+  }
+}
+
+.cuts[aria-label='Top'] {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.cuts[aria-label='Top'] button {
+  grid-column: span 3;
+  font-size: 11px;
+}
+.cuts[aria-label='Top'] button:nth-child(-n + 3) {
+  grid-column: span 4;
+}
+.cuts button svg {
+  flex-shrink: 0;
+}
+.polka.reverse {
+  background-image:
+    radial-gradient(#fff 1px, transparent 1.2px), radial-gradient(#fff 1px, transparent 1.2px);
+}
+@media (max-width: 390px) {
+  .cuts[aria-label='Top'] button {
+    font-size: 10px;
   }
 }
