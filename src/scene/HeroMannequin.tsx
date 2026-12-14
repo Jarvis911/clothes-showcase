@@ -34,22 +34,22 @@ const profile = [
   [1.055, 0.182, 0.125, -0.012],
   [1.105, 0.158, 0.112, -0.009],
   [1.158, 0.132, 0.097, -0.003],
-  [1.215, 0.113, 0.084, 0],
-  [1.25, 0.114, 0.085, 0.001],
+  [1.215, 0.116, 0.086, 0],
+  [1.25, 0.117, 0.087, 0.001],
   [1.305, 0.125, 0.094, 0.002],
   [1.352, 0.141, 0.105, 0.004],
   [1.414, 0.162, 0.116, 0.005],
   [1.47, 0.171, 0.115, 0.002],
   [1.511, 0.185, 0.11, -0.002],
-  [1.542, 0.211, 0.105, -0.004],
-  [1.586, 0.235, 0.094, -0.006],
-  [1.601, 0.237, 0.083, -0.007],
-  [1.615, 0.228, 0.076, -0.008],
-  [1.627, 0.18, 0.07, -0.008],
+  [1.542, 0.206, 0.105, -0.004],
+  [1.586, 0.232, 0.094, -0.006],
+  [1.601, 0.234, 0.083, -0.007],
+  [1.615, 0.222, 0.076, -0.008],
+  [1.627, 0.168, 0.07, -0.008],
   [1.64, 0.106, 0.067, -0.006],
-  [1.655, 0.078, 0.064, -0.005],
-  [1.68, 0.066, 0.061, -0.003],
-  [1.708, 0.063, 0.06, -0.002],
+  [1.655, 0.079, 0.064, -0.005],
+  [1.68, 0.068, 0.061, -0.003],
+  [1.708, 0.064, 0.06, -0.002],
   [1.77, 0.061, 0.059, -0.001],
 ]
 function section(y: number) {
@@ -72,8 +72,8 @@ export function body(y: number, a: number): P {
   const x = width * sin(a),
     z = depth * cos(a) + offset
   const chest =
-    0.085 *
-    Math.exp(-(((Math.abs(x) - 0.078) / 0.073) ** 2 + ((y - 1.423) / 0.069) ** 2)) *
+    0.082 *
+    Math.exp(-(((Math.hypot(x, 0.013) - 0.079) / 0.075) ** 2 + ((y - 1.421) / 0.075) ** 2)) *
     Math.max(0, cos(a)) ** 0.36
   const shoulder = Math.exp(-(((y - 1.593) / 0.046) ** 2))
   const collar =
@@ -86,7 +86,7 @@ export function body(y: number, a: number): P {
     y,
     z +
       chest +
-      front * (0.007 * collar - 0.006 * sternum - 0.004 * navel + 0.012 * shoulder * sin(a) ** 2),
+      front * (0.008 * collar - 0.004 * sternum - 0.004 * navel + 0.012 * shoulder * sin(a) ** 2),
   ]
 }
 function jewelry(g: Parent) {
@@ -182,8 +182,8 @@ export function mannequin(root: Parent) {
 
   const torso = group(g)
   // A short, obliquely cut neck with a rolled rim and a planar cap.
-  const neckY = 1.727,
-    slope = 0.034
+  const neckY = 1.714,
+    slope = 0.029
   const lip = (a: number) => body(neckY - slope * cos(a), a)
   sheet(torso, m.ceramic, 112, 147, (u, v) => {
     const a = tau * u
@@ -195,8 +195,8 @@ export function mannequin(root: Parent) {
   sheet(torso, m.ceramic, 112, 8, (u, v) => {
     const a = -tau * u
     const [x, y, z] = lip(a)
-    const r = 1 - v
-    return [x * r, neckY + (y - neckY) * r + 0.0016 * Math.min(1, v * 8), z * r]
+    const r = 1 - v ** 1.8
+    return [x * r, neckY + (y - neckY) * r + 0.0019 * Math.min(1, v * 6), z * r]
   })
   for (const s of [-1, 1]) {
     const thigh = group(torso, s * 0.092, 0.99, 0)

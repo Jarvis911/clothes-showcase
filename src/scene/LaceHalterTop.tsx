@@ -53,8 +53,8 @@ function point(
     dy: 0,
     dz: 0,
     shoulder: 0.012 * Math.exp(-(((bodyY - 1.593) / 0.046) ** 2)),
-    chest: 0.085 * Math.exp(-(((bodyY - 1.423) / 0.069) ** 2)),
-    sternum: 0.006 * Math.exp(-(((bodyY - 1.51) / 0.088) ** 2)),
+    chest: 0.082 * Math.exp(-(((bodyY - 1.421) / 0.075) ** 2)),
+    sternum: 0.004 * Math.exp(-(((bodyY - 1.51) / 0.088) ** 2)),
     navel: 0.004 * Math.exp(-(((bodyY - 1.194) / 0.006) ** 2)),
     x: 0,
     z: 0,
@@ -70,9 +70,10 @@ function pose(p: ReturnType<typeof point>, opening: number) {
   let z = p.depth * ca + p.offset
   if (ca > 0) {
     const ax = Math.abs(x)
-    const chest = p.chest * Math.exp(-(((ax - 0.078) / 0.073) ** 2)) * ca ** 0.36
+    const chest =
+      p.chest * Math.exp(-(((Math.sqrt(x * x + 0.000169) - 0.079) / 0.075) ** 2)) * ca ** 0.36
     const collar =
-      0.007 * Math.exp(-(((p.bodyY - 1.582 - 0.11 * ax) / 0.011) ** 2)) * Math.min(1, ax * 11)
+      0.008 * Math.exp(-(((p.bodyY - 1.582 - 0.11 * ax) / 0.011) ** 2)) * Math.min(1, ax * 11)
     z +=
       chest +
       ca *

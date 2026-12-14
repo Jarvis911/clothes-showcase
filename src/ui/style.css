@@ -1180,9 +1180,6 @@ input:focus-visible,
     min-height: 55px;
     font-size: 11px;
   }
-  .cuts svg {
-    height: 26px;
-  }
 }
 
 .cuts[aria-label='Top'] {
@@ -1195,9 +1192,7 @@ input:focus-visible,
 .cuts[aria-label='Top'] button:nth-child(-n + 3) {
   grid-column: span 4;
 }
-.cuts button svg {
-  flex-shrink: 0;
-}
+
 .polka.reverse {
   background-image:
     radial-gradient(#fff 1px, transparent 1.2px), radial-gradient(#fff 1px, transparent 1.2px);
@@ -1205,5 +1200,102 @@ input:focus-visible,
 @media (max-width: 390px) {
   .cuts[aria-label='Top'] button {
     font-size: 10px;
+  }
+}
+
+.clear .views.drawer {
+  top: clamp(64px, 10vh, 98px);
+  bottom: auto;
+  max-height: calc(100dvh - 74px);
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 24px;
+  }
+  .tools .icon {
+    width: 32px;
+  }
+}
+
+.garmentTile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 9px 9px 5px 5px;
+}
+.garmentTile i {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: 1000% auto;
+  background-repeat: no-repeat;
+  transition: transform 0.35s;
+}
+.cuts button {
+  padding: 3px 3px 6px;
+  gap: 5px;
+}
+.cuts button:hover .garmentTile i {
+  transform: translateY(-50%) scale(1.06);
+}
+.cuts button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 0.5px #4a3623;
+}
+.drawer:has(.cuts) {
+  width: min(398px, 92vw);
+  padding: 20px 23px;
+  max-height: calc(100dvh - 76px);
+}
+.drawer:has(.cuts) .choice {
+  padding: 14px 0;
+}
+.drawer:has(.cuts) .sheetTitle {
+  margin-bottom: 9px;
+}
+.drawer:has(.cuts) .cuts[aria-label='Top'] button {
+  font-size: 12px;
+}
+@media (max-height: 760px), (max-width: 729px) {
+  .drawer:has(.cuts) {
+    padding: 15px 17px;
+  }
+  .garmentTile {
+    height: 42px;
+  }
+  .drawer:has(.cuts) .choice {
+    padding: 9px 0;
+  }
+  .drawer:has(.cuts) .cuts[aria-label='Top'] button {
+    font-size: 11px;
+  }
+  .cuts button {
+    padding: 2px 2px 4px;
+    gap: 2px;
+  }
+  .drawer:has(.cuts) .sheetTitle {
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 370px), (max-height: 710px) {
+  .garmentTile {
+    height: 34px;
+  }
+  .drawer:has(.cuts) .cuts[aria-label='Top'] button {
+    font-size: 10px;
+  }
+  .drawer:has(.cuts) {
+    padding: 10px 14px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .clear .drawer:has(.cuts) {
+    width: min(348px, 49vw);
+    max-height: calc(100dvh - 16px);
   }
 }

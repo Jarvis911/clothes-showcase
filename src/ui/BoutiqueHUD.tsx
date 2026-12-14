@@ -1,4 +1,8 @@
 import {
+  Camera,
+  Rotate3D,
+  ScanSearch,
+  Shirt,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -33,6 +37,8 @@ import {
   bottoms,
   type Cut as TopCut,
   type Bottom,
+  cameraViews,
+  selectView,
   selectLook,
   matchesLook,
   selectTop,
@@ -94,96 +100,18 @@ function Icon({
     </button>
   )
 }
-function Cut({ name }: { name: string }) {
-  return (
-    <svg
-      viewBox="0 0 36 34"
-      width="32"
-      height="30"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {name === 'Lace cami' ? (
-        <>
-          <path
-            d="M7 3L10 11 18 16 26 11 29 3 M10 11L6 14 10 21 7 30Q18 33 29 30L26 21 30 14 26 11"
-            fill="#352b2d"
-          />
-          <path d="M6 14L18 19 30 14M10 11L18 18 26 11M16 19L15 30M20 19L21 30" stroke="#efe6dc" />
-          <path d="M10 11L7 3M26 11L29 3" />
-        </>
-      ) : name === 'Dot blouse' ? (
-        <>
-          <path
-            d="M8 4 Q18 12 28 4 Q35 4 34 12 L29 13 L26 18 L31 29 Q18 33 5 29 L10 18 L7 13 L2 12 Q1 4 8 4Z"
-            fill="#fffcf5"
-          />
-          <path d="M10 17 H26 V19 H10Z M18 18 Q9 20 13 23 L18 19 Q26 26 23 20 Z" fill="currentColor" />
-          <path
-            d="M8 8h.2 M14 11h.2 M19 12h.2 M25 9h.2 M10 13h.2 M23 14h.2 M27 24h.2 M11 26h.2 M20 28h.2 M29 8h.2"
-            strokeWidth="2"
-          />
-        </>
-      ) : name === 'Lace halter' ? (
-        <>
-          <path d="M11 8 Q12 1 18 1 Q24 1 25 8 M11 8 L18 16 L25 8 Q31 12 28 17 L31 27 L22 32 L18 17 L14 32 L5 27 L8 17 Q5 12 11 8Z" />
-          <path d="M8 17 Q12 19 18 16 Q24 19 28 17 M12 18L9 27 M24 18L27 27" />
-        </>
-      ) : name === 'Button set' || name === 'Ruched' ? (
-        <>
-          <path
-            d="M9 3Q15 13 18 14Q25 8 27 3Q34 4 34 12L28 15L26 14Q24 22 29 30Q18 33 7 30Q11 22 10 14L8 15L2 12Q2 5 9 3Z"
-            fill={name === 'Ruched' ? '#fffdf7' : '#22324a'}
-          />
-          <path
-            d="M18 14V31 M14 9L18 15L22 9 M6 6L4 11M30 6L32 11"
-            stroke={name === 'Ruched' ? '#877871' : '#dcd9cd'}
-          />
-          {[16, 20, 24, 28].map((y) => (
-            <circle key={y} cx="18" cy={y} r=".75" fill="#fff" strokeWidth=".6" />
-          ))}
-          {name === 'Button set' && (
-            <path d="M8 3L5 19L1 19L1 29L8 30L8 19L5 19" fill="#171719" stroke="#171719" />
-          )}
-        </>
-      ) : name === 'Sheer puff' || name === 'Dot sash' ? (
-        <>
-          <path d="M10 4Q18 16 26 4L28 13L25 17L32 29Q18 33 4 29L11 17L8 13Z" fill="#1d213e" />
-          <path
-            d="M10 4Q0 1 2 12L9 16ZM26 4Q36 1 34 12L27 16Z"
-            fill="#22294b"
-            fillOpacity={name === 'Sheer puff' ? 0.48 : 1}
-          />
-          <path
-            d="M11 17H25M18 17Q8 12 14 20L18 17Q28 12 22 20ZM18 17L16 26M18 17L20 27"
-            stroke="#c1b6b6"
-            strokeWidth=".9"
-          />
-          {name === 'Dot sash' && (
-            <path
-              d="M12 10h.1M24 10h.1M15 13h.1M21 13h.1M10 23h.1M24 22h.1M13 26h.1M26 26h.1M22 28h.1M9 28h.1"
-              stroke="#fff"
-            />
-          )}
-        </>
-      ) : name === 'Denim mini' ? (
-        <path
-          d="M6 6 Q18 8 30 6L33 28Q18 31 3 28Z M5 10Q18 12 31 10 M18 11V29 M5 15L14 16Q14 24 4 21 M31 15L22 16Q22 24 32 21 M4 26Q18 29 32 26"
-          fill="#bbc7d0"
-        />
-      ) : name === 'Shorts' ? (
-        <>
-          <path d="M6 6 Q18 9 30 6 L33 27 L20 29 L18 22 L16 29 L3 27Z M6 10 Q18 13 30 10 M18 11V20 M5 17 Q12 16 12 11 M31 17 Q24 16 24 11 M4 25L16 27 M20 27L32 25" />
-        </>
-      ) : (
-        <path d="M8 5 Q18 7 28 5 L34 28 Q18 32 2 28 Z M7 10 Q18 12 29 10 M12 11L9 29 M16 11L15 30 M20 11L21 30 M24 11L27 29" />
-      )}
-    </svg>
-  )
+// Tile order in the locally rendered contact sheet (scripts/wardrobe.cjs).
+const tiles = {
+  camisole: 0,
+  blouse: 1,
+  halter: 2,
+  tailored: 3,
+  organza: 4,
+  sash: 5,
+  ruche: 6,
+  shorts: 7,
+  skirt: 8,
+  mini: 9,
 }
 function Swatches({ bottom = false }: { bottom?: boolean }) {
   const { cut, bottom: lower, shorts, top } = useShop()
@@ -206,7 +134,14 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
               chime(581)
             }}
           >
-            <Cut name={options[key].label} />
+            <span aria-hidden className="garmentTile">
+              <i
+                style={{
+                  backgroundImage: 'url("./wardrobe.jpg")',
+                  backgroundPositionX: (tiles[key] * 100) / 9 + '%',
+                }}
+              />
+            </span>
             {options[key].label}
           </button>
         ))}
@@ -555,9 +490,10 @@ function Panel() {
           <>
             <b>Studio</b>
             <p>
-              Choose Change outfit to swap tops, bottoms and colors. Drag the room to orbit. Scroll to
-              zoom and Shift-drag to pan. Click a white point to use a detail. Brush the lace or drag a
-              strand of pearls. Battery saver lowers 3D resolution and lighting detail.
+              Use Camera views for the full look, close-up and back. Choose Change outfit to swap tops,
+              bottoms and colors. Drag the room to orbit. Scroll to zoom and Shift-drag to pan. Click a
+              white point to use a detail. Brush the lace or drag a strand of pearls. Battery saver
+              lowers 3D resolution and lighting detail.
             </p>
             <b>Walk</b>
             <p>
@@ -706,6 +642,11 @@ export function BoutiqueHUD() {
           </nav>
         )}
         <div className="tools">
+          {!s.fallback && current === 'Studio' && (
+            <Icon label="Camera views" onClick={() => set({ panel: 'camera' })}>
+              <Camera />
+            </Icon>
+          )}
           {!s.fallback && (
             <Icon label="Lighting" onClick={() => set({ panel: 'light' })}>
               {s.night ? <Moon /> : <Sun />}
@@ -726,6 +667,32 @@ export function BoutiqueHUD() {
           )}
         </div>
       </header>
+      {panel === 'camera' && (
+        <div className="scrim clear" onClick={closePanel}>
+          <aside
+            className="drawer glass secondary views"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Camera views"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(Object.keys(cameraViews) as (keyof typeof cameraViews)[]).map((view) => {
+              const Glyph = {
+                'Studio angle': Camera,
+                'Full look': Shirt,
+                'Close-up': ScanSearch,
+                'Back view': Rotate3D,
+              }[view]
+              return (
+                <button key={view} onClick={() => selectView(view)}>
+                  <Glyph />
+                  {view}
+                </button>
+              )
+            })}
+          </aside>
+        </div>
+      )}
       {panel === 'menu' && (
         <div className="scrim" onClick={closePanel}>
           <aside
@@ -833,7 +800,7 @@ export function BoutiqueHUD() {
           {s.message}
         </div>
       )}
-      {panel !== 'menu' && <Panel />}
+      {panel !== 'menu' && panel !== 'camera' && <Panel />}
       {!ready && (
         <div className="load" role="status" aria-label="Loading 3D boutique">
           <div className="progress" />

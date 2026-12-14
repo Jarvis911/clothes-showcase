@@ -287,8 +287,14 @@ export function polkaBlouse(g: Parent, body: (y: number, a: number) => P) {
   }
   const flare: Surface = (u, v) => {
     const a = (u - 0.5) * tau
-    const broad = sin(12 * a + v * 0.84) + 0.45 * sin(19 * a - 1.5 * v) + 0.28 * sin(7 * a + 0.2)
-    const r = 0.016 * v ** 1.3 * broad + 0.0026 * sin(49 * a + v * 2) * (1 - v) ** 3
+    const broad =
+      sin(12 * a + v * 0.84 + 0.35 * sin(a * 8 + v)) +
+      0.45 * sin(19 * a - 1.5 * v) +
+      0.28 * sin(7 * a + 0.2)
+    const r =
+      0.014 * v ** 1.3 * broad +
+      0.0016 * sin(36 * a + v * 4 + sin(a * 5 + v * 6)) * v +
+      0.0026 * sin(49 * a + v * 2) * (1 - v) ** 3
     const w = 0.123 + 0.143 * v ** 1.09 + r,
       d = 0.099 + 0.12 * v + r
     return [

@@ -47,11 +47,14 @@ function puff(g: Parent, cloth: T.MeshPhysicalMaterial, edge: T.MeshPhysicalMate
         lift = Math.max(k, 0),
         full = sin(v * PI)
       const crinkle =
-        0.0046 * sin(a * 28 + 1.6 * v + sin(5 * a)) +
+        0.0046 * sin(a * 28 + 1.6 * v + sin(5 * a + 4 * v) + 0.6 * sin(11 * a - v * 7)) +
         0.0022 * sin(a * 39 + 6 * v) +
         0.0013 * sin(a * 67 - 3 * v)
       const r =
-        0.024 * full + crinkle * (1 - 0.35 * full) + 0.003 * sin(31 * v + sin(a * 5)) * (1 - full)
+        0.024 * full +
+        crinkle * (1 - 0.18 * full) +
+        0.002 * sin(39 * v + 2.8 * sin(a * 5 + v * 1.5)) +
+        0.0018 * sin(14 * v + sin(a * 9 + v * 3))
       return [
         sign * (0.135 + 0.103 * v + 0.042 * k - 0.015 * lift * v + 0.02 * full + r * k * 0.42),
         1.523 - 0.053 * v + (k > 0 ? 0.115 : 0.059) * k + r * k + 0.009 * full,
@@ -179,8 +182,9 @@ export function buttonTop(g: Parent, body: Form) {
       0.01 +
       pad +
       gather +
-      0.0042 * tension +
-      0.00105 * sin(33 * a + 11 * y + sin(5 * a + 19 * y)) +
+      0.0031 * tension +
+      0.00057 * sin(33 * a + 11 * y + sin(5 * a + 19 * y)) +
+      0.0014 * sin(123 * y + sin(9 * a + y * 19) + 13 * a) * bell((y - 1.236) / 0.115) +
       0.00055 * sin(67 * a - 6 * y)
     return [
       x + (r + 0.026 * hip) * s,
@@ -324,7 +328,9 @@ export function organza(g: Parent, body: Form) {
       c = cos(a)
     const r =
       (0.006 + 0.009 * v) *
-        (0.64 * sin(18 * a + v) + 0.4 * sin(11 * a - v) + 0.31 * sin(28 * a + 2 * v)) +
+        (0.68 * sin(18 * a + 0.68 * sin(5 * a + v) + v) +
+          0.43 * sin(11 * a - v) +
+          0.28 * sin(28 * a + 2 * v + sin(a * 7 - v))) +
       0.003 * sin(a * 59 + v * 3) * (1 - v) ** 3 +
       pad
     const [x, , z] = yoke(u, 1)

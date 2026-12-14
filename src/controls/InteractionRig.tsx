@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as T from 'three'
 import { Action, hotspots, V, wind } from '../scene/model'
-import { chime, get, mode, resetView, set, useShop } from '../store'
+import { cameraViews, chime, get, mode, resetView, set, useShop } from '../store'
 import { frameTest, testing } from './frameTest'
 import { createPicker } from './picking'
 export const nameOf = (a: Action) => (typeof a.name === 'function' ? a.name() : a.name)
@@ -19,6 +19,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
     () => ({
       test: testing ? frameTest() : null,
       yaw: 0,
+      orbit: 0,
       pitch: 0.21,
       distance: 1.87,
       focus: 1.245,
@@ -362,12 +363,24 @@ export function InteractionRig({ root }: { root: T.Group }) {
     if (s.reset !== rig.reset) {
       rig.reset = s.reset
       const walking = s.mode === 'Walk' || s.inspectWalk
-      rig.yaw = walking ? 0 : 0.229
-      rig.pitch = walking ? 0.115 : 0.21
-      rig.distance = 1.87
-      rig.focus = 1.245
+      const pose = cameraViews[s.view]
+      const next = walking ? 0 : pose.yaw
+      const delta = rig.yaw + rig.orbit - next
+      rig.orbit =
+        snap || walking || rig.reduced.matches ? 0 : Math.atan2(Math.sin(delta), Math.cos(delta))
+      rig.yaw = next
+      rig.pitch = walking ? 0.115 : pose.pitch
+      rig.distance = pose.distance
+      rig.focus = pose.focus
       rig.pan = 0
       rig.walk.set(0, 1.52, 2.15)
+    }
+    // Move around the stand when flipping between front and back, so a
+    // camera transition never cuts through the center of the garment.
+    if (rig.orbit) {
+      rig.orbit *= Math.exp(-8 * Math.min(dt, 0.055))
+      if (Math.abs(rig.orbit) < 0.0005) rig.orbit = 0
+      invalidate()
     }
     const desired = new T.Vector3(),
       look = new T.Vector3(),
@@ -375,7 +388,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
       sheet = s.mode === 'Studio' && (s.panel === 'style' || s.panel === 'light'),
       stacked = sheet && mobile && size.height > size.width,
       sheetHeight = Math.min(
-        s.panel === 'style' ? (size.height <= 710 ? 412 : 477) : 365,
+        s.panel === 'style' ? (size.height <= 710 ? 439 : 515) : 365,
         size.height - 104,
       ),
       space = Math.max(160, size.height - sheetHeight - 55),
@@ -397,7 +410,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
         .add(desired)
       fov = 68
     } else {
-      look.set(rig.pan, rig.focus + s.height * 0.76, 0)
+      look.set(rig.pan, (stacked ? 1.245 : rig.focus) + s.height * 0.9, 0)
       if (s.detail) look.copy(s.detail.point)
       desired
         .setFromSphericalCoords(
@@ -405,17 +418,17 @@ export function InteractionRig({ root }: { root: T.Group }) {
             ? s.zoom
             : stacked
               ? Math.min(5.25, Math.max(2.96, (1.48 * size.height) / space))
-              : rig.distance * (mobile ? 1.18 : 1),
+              : rig.distance * (mobile ? Math.max(1.22, (0.572 * size.height) / size.width) : 1),
           Math.PI / 2 - rig.pitch,
-          rig.yaw + testYaw,
+          rig.yaw + rig.orbit + testYaw,
         )
         .add(look)
       if (s.detail) fov = 45
     }
-    camera.position.lerp(desired, ease)
+    camera.position.lerp(desired, rig.orbit ? 1 : ease)
     const matrix = new T.Matrix4().lookAt(desired, look, camera.up)
     const rotation = new T.Quaternion().setFromRotationMatrix(matrix)
-    camera.quaternion.slerp(rotation, ease)
+    camera.quaternion.slerp(rotation, rig.orbit ? 1 : ease)
     camera.fov = T.MathUtils.lerp(camera.fov, fov, ease)
     // Keep the model above the phone's color sheet. A view offset keeps
     // the inspection plane parallel to the screen in landscape, too.

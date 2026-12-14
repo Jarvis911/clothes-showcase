@@ -159,10 +159,17 @@ export function fabricMaps() {
         }
         b.putImageData(data, 0, 0)
       })
-      c.globalAlpha = size === 2048 ? 0.33 : 0.125
+      c.globalAlpha = size === 2048 ? 0.28 : size <= 32 ? 0.077 : 0.148
       c.drawImage(n.image, 0, 0, 2048, 2048)
     }
-    c.globalAlpha = 0.22
+    // Slubs and lighter warp ends are elongated along the grain of the twill.
+    const noise = rng(78)
+    for (let i = 0; i < 24000; i++) {
+      c.fillStyle = i % 3 ? '#f6f4e9' : '#293341'
+      c.globalAlpha = 0.035 + noise() * 0.145
+      c.fillRect(noise() * 2048, noise() * 2048, 1 + noise() * 3, 3 + noise() ** 2 * 61)
+    }
+    c.globalAlpha = 0.28
     c.drawImage(twill.image, 0, 0)
   })
   const dots = canvas(512, 512, (c) => {

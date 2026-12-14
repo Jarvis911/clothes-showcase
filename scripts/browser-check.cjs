@@ -39,7 +39,14 @@ async function run() {
       const page = await open(fallback)
       const tap = (s) => page.locator(s).first().tap()
       assert.equal(await page.locator('.catalogNotice').isVisible(), fallback)
-      if (!fallback) assert.equal(await page.locator('#opening').isVisible(), false)
+      if (!fallback) {
+        assert.equal(await page.locator('#opening').isVisible(), false)
+        for (const view of ['Full look', 'Back view', 'Close-up', 'Studio angle']) {
+          await tap('[title="Camera views"]')
+          await page.getByRole('button', { name: view, exact: true }).tap()
+          assert.equal(await page.locator('.views').count(), 0)
+        }
+      }
       await tap('.styleButton')
       const choose = (name) => page.getByRole('button', { name, exact: true }).tap()
       assert.equal(

@@ -79,6 +79,7 @@ try {
   const model = await server.ssrLoadModule('/src/scene/model.ts')
   const { createPicker } = await server.ssrLoadModule('/src/controls/picking.ts')
   const { createViewFilter } = await server.ssrLoadModule('/src/scene/viewFilter.ts')
+  const { detailFilter, motionBudget } = await server.ssrLoadModule('/src/scene/performance.ts')
   const root = build()
   const actions = []
   function step(count = 1) {
@@ -145,18 +146,38 @@ try {
   assert.equal(products.size, 43)
   assert.equal(model.hotspots.length, 6)
   const camera = new T.PerspectiveCamera(38, 1160 / 750, 0.003, 30)
-  const center = new T.Vector3(0, 1.245, 0)
-  camera.position.setFromSphericalCoords(1.87, Math.PI / 2 - 0.21, 0.229).add(center)
+  const pose = store.cameraViews['Studio angle']
+  const center = new T.Vector3(0, pose.focus, 0)
+  camera.position.setFromSphericalCoords(pose.distance, Math.PI / 2 - pose.pitch, pose.yaw).add(center)
   camera.lookAt(center)
   camera.updateMatrixWorld()
+  // Motion sampling never leaves a scaled-down still frame on screen.
+  const moving = camera.clone()
+  const quality = motionBudget()
+  for (let i = 0; i < 5; i++) {
+    moving.position.x += 0.02
+    moving.updateMatrixWorld()
+    assert.equal(quality(moving, 1 / 30, true), i < 3 ? 1 : 0.68)
+  }
+  assert.equal(quality(moving, 1 / 30, true), 1)
+  assert.equal(quality(moving, 1 / 30, false), 1)
+  const lod = detailFilter()
+  const base = new Map()
+  root.traverseVisible((o) => {
+    if (o.isInstancedMesh) base.set(o, o.geometry)
+  })
+  lod.limit(root, camera)
+  assert.ok([...base].some(([o, g]) => o.geometry !== g))
+  lod.restore()
+  for (const [o, g] of base) assert.equal(o.geometry, g)
   const pick = createPicker(root, camera)
-  assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Off-shoulder dot blouse')
+  assert.equal(name(pick(-0.08, 0.03).a), 'Off-shoulder dot blouse')
   selectLook(0)
   step()
-  assert.equal(name(pick(-0.065, 0.2).a), 'Floral lace camisole')
+  assert.equal(name(pick(-0.065, 0.02).a), 'Floral lace camisole')
   selectLook(6)
   step()
-  assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Swiss-dot lace halter')
+  assert.equal(name(pick(-0.08, 0.03).a), 'Swiss-dot lace halter')
   for (const { o, p, a } of model.hotspots) {
     if (['Satin bow', 'Ivory ribbon'].includes(name(a))) continue
     const point = o.localToWorld(new T.Vector3(...p)).project(camera)
@@ -173,7 +194,9 @@ try {
   const view = createViewFilter()
   const portrait = camera.clone()
   portrait.aspect = 390 / 844
-  portrait.position.setFromSphericalCoords(1.87 * 1.18, Math.PI / 2 - 0.21, 0.229).add(center)
+  portrait.position
+    .setFromSphericalCoords(pose.distance * 1.24, Math.PI / 2 - pose.pitch, pose.yaw)
+    .add(center)
   portrait.lookAt(center)
   portrait.updateProjectionMatrix()
   portrait.updateMatrixWorld()

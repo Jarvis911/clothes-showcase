@@ -40,13 +40,13 @@ function sunlight(shader: any) {
  vec3 bounce=mix(vec3(.59,.573,.56),vec3(1.21,1.2,1.19),spill);
  bounce*=mix(.66,1.,penumbra);
  float hero=1.-smoothstep(.44,.95,length(p.xz));
- bounce=mix(bounce,vec3(.96,.986,1.02),hero);
+ bounce=mix(bounce,vec3(1.02,1.048,1.064),hero);
  vec3 direct=mix(vec3(.67,.70,.73),vec3(1.74,1.61,1.42),win);
  // Soft interreflections around the coving, corners and baseboards.
  float wallDist=max(.0,min(4.48-abs(p.z),4.35-p.x));
  float wallShade=1.-.36*exp(-wallDist*4.)*exp(-max(p.y,0.)*2.);
  bounce*=wallShade*(1.-.18*smoothstep(2.65,3.31,p.y));
- outgoingLight*=mix(vec3(1.),bounce*mix(vec3(1.),direct,edge*zone*(1.-hero*.86)*(.4+.6*penumbra)),blind.w);
+ outgoingLight*=mix(vec3(1.),bounce*mix(vec3(1.),direct,edge*zone*(1.-hero*.7)*(.4+.6*penumbra)),blind.w);
  
  #include <opaque_fragment>`,
     )
@@ -177,7 +177,7 @@ export function materials() {
   yarns(lined, true)
   yarns(jean, false)
   const trim = mat('#c4d8e3'),
-    ceramic = mat('#fffdfb', { clearcoat: 1, clearcoatRoughness: 0.15, roughness: 0.28 })
+    ceramic = mat('#fffdfb', { clearcoat: 1, clearcoatRoughness: 0.28, roughness: 0.36 })
   const metal = (c: string) => mat(c, { metalness: 0.92, roughness: 0.26, anisotropy: 0.35 })
   const glass = crystalGlass()
   const pearl = mat('#fff5de', { roughness: 0.18, metalness: 0.23, iridescence: 0.27, clearcoat: 1 })

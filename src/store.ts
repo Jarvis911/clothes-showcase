@@ -2,6 +2,13 @@ import type * as T from 'three'
 import { create } from 'zustand'
 export type Item = { name: string; shade: string; price: number; size?: string }
 export type Mode = 'Studio' | 'Walk' | 'Inspect'
+export const cameraViews = {
+  'Studio angle': { yaw: 0.26, pitch: 0.27, distance: 1.61, focus: 1.327 },
+  'Full look': { yaw: 0.61, pitch: 0.115, distance: 1.93, focus: 1.238 },
+  'Close-up': { yaw: 0.125, pitch: 0.305, distance: 1.005, focus: 1.399 },
+  'Back view': { yaw: 0.61 - Math.PI, pitch: 0.13, distance: 1.86, focus: 1.255 },
+}
+type StudioView = keyof typeof cameraViews
 export type Detail = {
   name: string
   info: string
@@ -109,6 +116,7 @@ type State = {
   message: string
   ready: boolean
   detail: Detail | null
+  view: StudioView
   reset: number
   clasp: boolean
   zip: boolean
@@ -165,6 +173,7 @@ export const useShop = create<State>(() => ({
   message: '',
   ready: false,
   detail: null,
+  view: 'Studio angle',
   reset: 0,
   clasp: true,
   zip: true,
@@ -254,15 +263,19 @@ export function selectBottom(bottom: Bottom) {
 export function selectFabric(part: 'top' | 'shorts', index: number) {
   style({ [part]: index })
 }
+export function selectView(view: StudioView) {
+  set({ view, reset: get().reset + 1, panel: '', detail: null })
+}
 export function resetView() {
   const s = get()
-  set({ reset: s.reset + 1, detail: null, panel: '', height: 0 })
+  set({ view: 'Studio angle', reset: s.reset + 1, detail: null, panel: '', height: 0 })
 }
 export function mode(m: Mode) {
   const s = get(),
     fromWalk = s.mode === 'Walk' || s.inspectWalk
   set({
     mode: m,
+    view: m === 'Studio' ? 'Studio angle' : s.view,
     inspectWalk: m === 'Inspect' && fromWalk,
     detail: null,
     panel: '',

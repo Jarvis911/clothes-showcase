@@ -49,8 +49,9 @@ export function mesh(g: Parent, geo: T.BufferGeometry, material: M, x = 0, y = 0
   return o
 }
 const sphere = new T.SphereGeometry(1, 32, 20)
+const bead = new T.SphereGeometry(1, 14, 10)
 export function ball(g: Parent, ma: M, x: number, y: number, z: number, w: number, h = w, d = w) {
-  const o = mesh(g, sphere, ma, x, y, z)
+  const o = mesh(g, Math.max(w, h, d) < 0.011 ? bead : sphere, ma, x, y, z)
   o.scale.set(w, h, d)
   return o
 }

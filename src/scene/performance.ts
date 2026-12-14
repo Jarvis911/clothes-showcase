@@ -44,3 +44,67 @@ export function reduceCost(root: T.Group) {
     }),
   )
 }
+
+// Keep the full geometry for picking and close inspection. Switch only the
+// small repeated elements in the color pass, preserving every instance.
+export function detailFilter() {
+  const proxies = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
+  const swapped: [T.InstancedMesh, T.BufferGeometry][] = []
+  function proxy(g: T.BufferGeometry) {
+    const prior = proxies.get(g)
+    if (prior) return prior
+    let reduced
+    if (g instanceof T.CapsuleGeometry) {
+      const { radius, height } = g.parameters
+      reduced = new T.CapsuleGeometry(radius, height, 1, 3)
+    } else if (g instanceof T.TubeGeometry && g.parameters.tubularSegments === 6) {
+      const { path, radius } = g.parameters
+      reduced = new T.TubeGeometry(path, 3, radius, 3)
+    } else if (g instanceof T.SphereGeometry && g.parameters.widthSegments >= 10) {
+      reduced = new T.SphereGeometry(g.parameters.radius, 8, 6)
+    }
+    if (reduced) proxies.set(g, reduced)
+    return reduced
+  }
+  const point = new T.Vector3()
+  return {
+    limit(root: T.Object3D, eye: T.Camera) {
+      root.traverseVisible((o) => {
+        if (!(o instanceof T.InstancedMesh) || o.count < 20) return
+        if (!o.boundingSphere) o.computeBoundingSphere()
+        const sphere = o.boundingSphere!
+        const distance =
+          point.copy(sphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye.position) -
+          sphere.radius * o.matrixWorld.getMaxScaleOnAxis()
+        if (distance < 0.68) return
+        const simplified = proxy(o.geometry)
+        if (simplified) {
+          swapped.push([o, o.geometry])
+          o.geometry = simplified
+        }
+      })
+    },
+    restore() {
+      for (const [mesh, g] of swapped) mesh.geometry = g
+      swapped.length = 0
+    },
+  }
+}
+
+// Measure consecutive moving frames only. The first stationary frame always
+// redraws the entire target so a demand-rendered scene never rests at low resolution.
+export function motionBudget() {
+  const last = new T.Matrix4()
+  let moving = 0,
+    slow = 0
+  return (camera: T.Camera, dt: number, enabled: boolean) => {
+    if (!enabled || last.equals(camera.matrixWorld)) {
+      moving = slow = 0
+    } else {
+      moving++
+      if (moving > 1 && dt > 0.024) slow++
+    }
+    last.copy(camera.matrixWorld)
+    return slow >= 3 ? 0.68 : 1
+  }
+}

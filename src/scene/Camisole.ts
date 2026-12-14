@@ -26,9 +26,10 @@ import {
 // edging. All of the stitches share one alpha texture.
 function embroidery() {
   return canvas(
-    768,
-    512,
+    1536,
+    1024,
     (c) => {
+      c.scale(2, 2)
       c.fillStyle = 'black'
       c.fillRect(0, 0, 768, 512)
       c.strokeStyle = 'white'
@@ -46,7 +47,7 @@ function embroidery() {
         c.rotate(a)
         for (let i = -4; i <= 4; i++) {
           const t = i / 4
-          c.lineWidth = 2.6
+          c.lineWidth = 3.35
           c.beginPath()
           c.moveTo(0, 0)
           c.bezierCurveTo(
@@ -59,6 +60,23 @@ function embroidery() {
           )
           c.stroke()
         }
+        c.restore()
+      }
+      // A second yarn follows the petal perimeter. Tiny picots remain visible under the loupe.
+      function tendril(x: number, y: number, theta: number, length: number) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(theta)
+        c.lineWidth = 4
+        c.beginPath()
+        c.moveTo(0, 0)
+        c.bezierCurveTo(18, -35, -8, -length * 0.66, 3, -length)
+        c.stroke()
+        for (let j = 0; j < 4; j++) {
+          const yy = -length * (0.24 + 0.19 * j)
+          for (const s of [-1, 1]) petal(4, yy, s * 2.36, 38 - 4 * j, 5.4)
+        }
+        arc(3, -length, 6, 5)
         c.restore()
       }
       function flower(x: number, y: number, r: number) {
@@ -114,15 +132,23 @@ function embroidery() {
         c.moveTo(x + 119, 199)
         c.quadraticCurveTo(x + 181, 391, x + 302, 415)
         c.stroke()
-        flower(x + 100, 209, 102)
-        flower(x + 259, 257, 74)
+        tendril(x + 95, 294, -2.82, 155)
+        tendril(x + 289, 218, 0.64, 128)
+        c.lineWidth = 5
+        c.beginPath()
+        c.moveTo(x + 8, 393)
+        c.bezierCurveTo(x + 80, 260, x + 284, 458, x + 392, 393)
+        c.stroke()
+        flower(x + 100, 209, 113)
+        flower(x + 259, 257, 84)
         flower(x + 18, 308, 48)
         for (let k = 0; k < 6; k++) {
           const u = k / 6
           petal(x + 143 + u * 153, 264 + u * 161, 0.85, 52 - 22 * u, 10)
           petal(x + 143 + u * 153, 264 + u * 161, -1.5, 47 - 15 * u, 10)
         }
-        flower(x + 310, 418, 36)
+        flower(x + 310, 418, 52)
+        flower(x + 82, 392, 42)
         petal(x + 234, 191, -0.68, 82, 13)
         petal(x + 240, 185, -1.22, 79, 12)
         petal(x + 108, 279, 0.2, 68, 11)
@@ -141,15 +167,15 @@ function bow(g: Parent, fit: (a: number, y: number, pad?: number) => P) {
       const t = sin(u * PI),
         w = v - 0.5
       return [
-        s * (0.003 + 0.038 * t + w * 0.004),
-        (0.005 + s * 0.003) * t + (0.008 + 0.009 * t) * w - 0.004 * t * t,
+        s * (0.003 + 0.046 * t + w * 0.006),
+        (0.005 + s * 0.003) * t + (0.01 + 0.014 * t) * w - 0.004 * t * t,
         0.003 + 0.008 * sin(u * PI * 2) + 0.002 * sin(6 * v) * t,
       ]
     })
     sheet(tie, satin, 48, 9, (u, v) => {
       const w = v - 0.5
-      const x = 0.005 + 0.019 * sin(1.8 * u) + 0.005 * u + 0.012 * w + 0.002 * sin(11 * u + s)
-      const y = 1.344 - (0.238 + 0.015 * s) * u + 0.004 * w * u ** 6
+      const x = 0.005 + 0.019 * sin(1.8 * u) + 0.005 * u + 0.017 * w + 0.002 * sin(11 * u + s)
+      const y = 1.344 - (0.259 + 0.014 * s) * u + 0.004 * w * u ** 6
       const a = Math.asin(x / fit(PI / 2, y)[0])
       return [s * x, y - 1.344, fit(a, y, 0.007)[2] - centerZ + 0.001 * sin(5 * v + 7 * u)]
     })
@@ -190,10 +216,30 @@ export function camisole(parent: Parent, body: (y: number, a: number) => P) {
     },
     false,
   )
+  const mesh = canvas(
+    512,
+    512,
+    (c) => {
+      c.fillStyle = '#bdbdbd'
+      c.fillRect(0, 0, 512, 512)
+      c.strokeStyle = '#fff'
+      c.lineWidth = 1.85
+      c.beginPath()
+      for (let i = -512; i <= 1024; i += 16) {
+        c.moveTo(i, 0)
+        c.lineTo(i + 512, 512)
+        c.moveTo(i, 0)
+        c.lineTo(i - 512, 512)
+      }
+      c.stroke()
+    },
+    false,
+  )
   const knit = mat('#15141e', {
     side: T.DoubleSide,
     bumpMap: rib,
-    bumpScale: 0.0015,
+    bumpScale: 0.00065,
+    map: rib,
     roughness: 0.82,
     sheen: 0.29,
     sheenColor: 0x372c3f,
@@ -201,16 +247,20 @@ export function camisole(parent: Parent, body: (y: number, a: number) => P) {
   const voile = mat('#12121a', {
     roughness: 0.85,
     transparent: true,
-    opacity: 0.73,
+    opacity: 0.89,
+    alphaMap: mesh,
     side: T.DoubleSide,
     depthWrite: true,
     forceSinglePass: true,
   })
+  const thread = embroidery()
   const lace = mat('#fffaf1', {
-    alphaMap: embroidery(),
-    alphaTest: 0.3,
+    alphaMap: thread,
+    bumpMap: thread,
+    bumpScale: 0.00032,
+    alphaTest: 0.26,
     emissive: 0xaaa195,
-    emissiveIntensity: 0.56,
+    emissiveIntensity: 0.31,
     side: T.DoubleSide,
     roughness: 0.73,
   })
@@ -226,25 +276,30 @@ export function camisole(parent: Parent, body: (y: number, a: number) => P) {
     const hip = T.MathUtils.smoothstep(y, 1.085, 1.195)
     const chest = T.MathUtils.smoothstep(y, 1.31, 1.42)
     const ripple =
-      0.0013 * sin(34 * a + 32 * y) * (0.6 + 0.4 * cos(23 * a)) + 0.0007 * sin(89 * a + y * 7)
+      0.0006 * sin(34 * a + 12 * y + sin(13 * a)) +
+      0.00038 * sin(79 * a + y * 7) +
+      0.0024 *
+        sin(97 * y - 3 * a + sin(a * 5 + 14 * y)) *
+        sin(a) ** 2 *
+        Math.exp(-(((y - 1.21) / 0.09) ** 2))
     const margin = 0.006 + ripple + pad
     return [
-      x + sin(a) * (margin + (0.022 + 0.006 * cos(a) ** 2) * (1 - hip)),
+      x + sin(a) * (margin + (0.018 + 0.007 * cos(a) ** 2) * (1 - hip)),
       y,
       z + cos(a) * (margin + 0.047 * (1 - hip)) + 0.016 * Math.max(0, cos(a)) ** 15 * chest,
     ]
   }
   const panel = (a: number, v: number, pad = 0) =>
-    fit(a, lerp(under(a), 1.045 + 0.034 * sin(a) ** 2 + 0.002 * sin(a * 4), v), pad)
+    fit(a, lerp(under(a), 1.032 + 0.037 * sin(a) ** 2 + 0.002 * sin(a * 4), v), pad)
   for (const side of [-1, 1]) {
     const half = group(g)
     half.scale.x = side
-    const width = (v: number) => 0.415 + 0.06 * sin(v * PI) - 0.082 * v
+    const width = (v: number) => 0.485 + 0.056 * sin(v * PI) - 0.112 * v
     const solid: Surface = (u, v) => panel(lerp(width(v), PI, u), v)
-    sheet(half, knit, 116, 62, solid, [3.7, 2])
+    sheet(half, knit, 116, 62, solid, [2.9, 2])
     const inset: Surface = (u, v) => panel(width(v) * u, v)
-    sheet(half, voile, 24, 54, inset)
-    sheet(half, lace, 102, 18, (u, v) => panel(width(u) + (0.51 - v) * 0.38, u, 0.004), [3.3, 1])
+    sheet(half, voile, 24, 54, inset, [2.5, 10])
+    sheet(half, lace, 102, 18, (u, v) => panel(width(u) + (0.51 - v) * 0.49, u, 0.0036), [3.65, 1])
     tube(
       half,
       knit,
@@ -260,7 +315,7 @@ export function camisole(parent: Parent, body: (y: number, a: number) => P) {
         u < 0.734 ? 1.368 + 0.126 * (u / 0.734) ** 1.18 : lerp(1.494, under(edge), (u - 0.734) / 0.266)
       return fit(a, lerp(peak, under(a), v), pad)
     }
-    sheet(half, voile, 84, 24, cup)
+    sheet(half, voile, 84, 24, cup, [7.6, 3.9])
     const flowers = sheet(
       half,
       lace,
@@ -268,20 +323,20 @@ export function camisole(parent: Parent, body: (y: number, a: number) => P) {
       24,
       (u, v) => {
         const t = u * 0.739
-        const span = 0.063 / (cup(t, 0)[1] - under(edge * t))
+        const span = 0.084 / (cup(t, 0)[1] - under(edge * t))
         const w = Math.min(1, span) * v
-        const y = cup(t, w)[1] + 0.012 * (1 - v)
-        return fit(edge * t, y, 0.004)
+        const y = cup(t, w)[1] + 0.016 * (1 - v)
+        return fit(edge * t, y, 0.0036)
       },
-      [1.95, 1],
+      [1.72, 1],
     )
     // Bias the stitches across the sloping neckline to keep the rosettes round.
     const uv = flowers.geometry.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 0.405 * uv.getY(i))
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 0.35 * uv.getY(i))
     tube(
       half,
       binding,
-      0.0031,
+      0.0038,
       pts(84, (u) => cup(u, 1, 0.001)),
       116,
       7,
