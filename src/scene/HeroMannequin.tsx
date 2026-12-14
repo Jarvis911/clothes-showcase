@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Spring } from '../physics/ClothSolver'
 import { mat } from '../shaders/FabricShaders'
 import { get, say, set } from '../store'
+import { polkaBlouse, pleatedSkirt } from './Wardrobe'
 import { shorts } from './DenimShorts'
 import { halter } from './LaceHalterTop'
 import {
@@ -206,9 +207,35 @@ export function mannequin(root: Parent) {
       say('Dress form height adjusted')
     },
   })
-  jewelry(g)
-  halter(g, section)
-  shorts(g)
+  const lace = group(g),
+    denim = group(g),
+    blouse = group(g),
+    skirt = group(g)
+  // Keep each cut assembled between changes, but simulate only worn pieces.
+  function piece(target: T.Group, build: () => void) {
+    const start = frames.length
+    build()
+    const animate = frames.splice(start)
+    frames.push((dt, t) => {
+      if (target.visible) for (const f of animate) f(dt, t)
+    })
+  }
+  frames.push(dress)
+  piece(lace, () => {
+    jewelry(lace)
+    halter(lace, section)
+  })
+  piece(denim, () => shorts(denim))
+  piece(blouse, () => polkaBlouse(blouse, body))
+  piece(skirt, () => pleatedSkirt(skirt))
+  function dress() {
+    const outfit = get()
+    lace.visible = !outfit.blouse
+    blouse.visible = outfit.blouse
+    denim.visible = !outfit.skirt
+    skirt.visible = outfit.skirt
+  }
+  dress()
   frames.push((dt) => {
     g.position.y = T.MathUtils.damp(g.position.y, get().height, 10, dt)
   })

@@ -1,3 +1,4 @@
+import blouseLight from './blouseLight.json'
 import visibility from './visibility.json'
 import * as T from 'three'
 import { mat } from '../shaders/FabricShaders'
@@ -141,20 +142,43 @@ export function build() {
   })
   // One scalar per vertex on the neutral form. Contact light follows
   // textile deformation. Direct light and reflections are still dynamic.
-  let index = 0
-  form.traverse((o) => {
-    if (!(o instanceof T.Mesh) || ![m.cotton, m.lined, m.ceramic, m.jean].includes(o.material)) return
-    const bytes = atob(visibility[index++])
+  function light(o: T.Mesh, encoded: string) {
+    const bytes = atob(encoded)
     if (bytes.length !== o.geometry.attributes.position.count)
       throw new Error('Rebuild surface visibility with npm run bake')
     const color = new Float32Array(bytes.length * 3)
     for (let i = 0; i < bytes.length; i++) {
       const amount = bytes.charCodeAt(i) / 255
-      const v = o.material === m.jean ? 0.26 + 0.74 * amount : 0.14 + 0.86 * amount ** 1.6
+      const v = o.userData.poplin
+        ? 0.44 + 0.56 * amount
+        : o.material === m.jean
+          ? 0.26 + 0.74 * amount
+          : 0.14 + 0.86 * amount ** 1.6
       color.set([v, v * (1 - 0.045 * (1 - amount)), v * (1 - 0.08 * (1 - amount))], 3 * i)
     }
+    return new T.BufferAttribute(color, 3)
+  }
+  let index = 0
+  form.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    if (o.userData.poplin) {
+      o.material.vertexColors = true
+      o.geometry.setAttribute('color', light(o, blouseLight[1]))
+      return
+    }
+    if (![m.cotton, m.lined, m.ceramic, m.jean].includes(o.material)) return
+    const original = light(o, visibility[index++])
     o.material.vertexColors = true
-    o.geometry.setAttribute('color', new T.BufferAttribute(color, 3))
+    o.geometry.setAttribute('color', original)
+    if (index === 1) {
+      const dressed = light(o, blouseLight[0])
+      let previous = false
+      frames.push(() => {
+        if (get().blouse === previous) return
+        previous = get().blouse
+        o.geometry.setAttribute('color', previous ? dressed : original)
+      })
+    }
   })
   pedestal(root)
   racks(root)

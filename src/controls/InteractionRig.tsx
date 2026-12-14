@@ -7,6 +7,11 @@ import { frameTest, testing } from './frameTest'
 import { createPicker } from './picking'
 export const nameOf = (a: Action) => (typeof a.name === 'function' ? a.name() : a.name)
 const clamp = T.MathUtils.clamp
+function isShown(o: T.Object3D) {
+  for (let parent: T.Object3D | null = o; parent; parent = parent.parent)
+    if (!parent.visible) return false
+  return true
+}
 export function InteractionRig({ root }: { root: T.Group }) {
   const { gl, camera: cam, invalidate } = useThree()
   const camera = cam as T.PerspectiveCamera
@@ -49,6 +54,11 @@ export function InteractionRig({ root }: { root: T.Group }) {
       return a.distanceTo(b)
     }
     const unsub = useShop.subscribe((s, p) => {
+      if (s.blouse !== p.blouse || s.skirt !== p.skirt) {
+        gl.shadowMap.needsUpdate = true
+        tip.style.display = 'none'
+        invalidate()
+      }
       if (s.ready !== p.ready) {
         invalidate()
         return
@@ -338,7 +348,8 @@ export function InteractionRig({ root }: { root: T.Group }) {
     if (clear(nx, pos.z)) pos.x = nx
     if (clear(pos.x, nz)) pos.z = nz
     if (pos.distanceTo(rig.last) > 0.16) {
-      for (const { o, f } of wind) if (o.getWorldPosition(new T.Vector3()).distanceTo(pos) < 1.57) f()
+      for (const { o, f } of wind)
+        if (isShown(o) && o.getWorldPosition(new T.Vector3()).distanceTo(pos) < 1.57) f()
       rig.last.copy(pos)
     }
   }
@@ -427,7 +438,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
     hotspots.forEach(({ o, p }, i) => {
       const el = document.getElementById('pin' + i)
       if (!el) return
-      if (s.mode !== 'Studio' || !s.hotspots || Math.cos(rig.yaw) < 0.1) {
+      if (s.mode !== 'Studio' || !s.hotspots || !isShown(o) || Math.cos(rig.yaw) < 0.1) {
         el.hidden = true
         return
       }

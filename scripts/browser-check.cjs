@@ -41,6 +41,30 @@ async function run() {
       assert.equal(await page.locator('.catalogNotice').isVisible(), fallback)
       if (!fallback) assert.equal(await page.locator('#opening').isVisible(), false)
       await tap('.styleButton')
+      const choose = (name) => page.getByRole('button', { name, exact: true }).tap()
+      assert.equal(
+        await page.getByRole('button', { name: 'Dot blouse', exact: true }).getAttribute('aria-pressed'),
+        'true',
+      )
+      await choose('Pleated skirt')
+      if (fallback)
+        await page.waitForFunction(
+          () =>
+            document.querySelector('#opening').src.endsWith('/blouse-skirt.jpg') &&
+            document.querySelector('#opening').naturalWidth > 0,
+        )
+      await choose('Mocha')
+      await choose('Powder Blue')
+      await tap('text=Add look to bag')
+      const basket = await page.locator('.drawer').innerText()
+      for (const label of ['Dot Blouse', 'Powder Blue', 'Pleated Skirt', 'Mocha', '$158'])
+        assert.ok(basket.includes(label))
+      await tap('text=Remove')
+      await tap('text=Remove')
+      await choose('Close')
+      await tap('.styleButton')
+      await choose('Shorts')
+      await choose('Lace halter')
       await tap('[title="Blush Pearl"]')
       await tap('[title="Vintage Indigo"]')
       await tap('text=Add look to bag')

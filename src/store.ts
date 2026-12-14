@@ -13,11 +13,17 @@ export type Detail = {
 export const lace = ['Ice Blue', 'Blush Pearl', 'Ivory Cream', 'Noir Lace']
 export const denim = ['Light Acid Grey', 'Vintage Indigo', 'Faded Black']
 export const colors = ['#a6d5eb', '#edb8c5', '#fff0ce', '#322b36', '#a8abb0', '#54729a', '#3a383d']
+export const dots = ['Porcelain White', 'Rose Mist', 'Powder Blue', 'Buttercream']
+export const pleats = ['Onyx', 'Oat Milk', 'Mocha']
+export const dotColors = ['#fffefa', '#f5c6d2', '#c0def0', '#ffebb0']
+export const skirtColors = ['#25232b', '#eee5d5', '#926d5c']
 export const looks = [
-  ['Sea Whisper', 0, 0],
-  ['Rosewater', 1, 1],
-  ['Vanilla Sky', 2, 0],
-  ['After Hours', 3, 2],
+  ['Belle Époque', 0, 0, true, false],
+  ['Sea Whisper', 0, 0, false, false],
+  ['Rosewater', 1, 1, false, false],
+  ['Café Crème', 3, 2, true, true],
+  ['Vanilla Sky', 2, 0, false, false],
+  ['After Hours', 3, 2, false, false],
 ] as const
 type State = {
   mode: Mode
@@ -26,6 +32,8 @@ type State = {
   blinds: number
   tilt: number
   audio: boolean
+  blouse: boolean
+  skirt: boolean
   top: number
   shorts: number
   look: number
@@ -80,6 +88,8 @@ export const useShop = create<State>(() => ({
   blinds: 0,
   tilt: 32,
   audio: false,
+  blouse: true,
+  skirt: false,
   top: 0,
   shorts: 0,
   look: 0,
@@ -104,8 +114,12 @@ export const useShop = create<State>(() => ({
 export const get = useShop.getState,
   set = useShop.setState
 export const items = (): Item[] => [
-  { name: 'Lace Halter', shade: lace[get().top], price: 86 },
-  { name: 'Denim Shorts', shade: denim[get().shorts], price: 62 },
+  get().blouse
+    ? { name: 'Dot Blouse', shade: dots[get().top], price: 86 }
+    : { name: 'Lace Halter', shade: lace[get().top], price: 86 },
+  get().skirt
+    ? { name: 'Pleated Skirt', shade: pleats[get().shorts], price: 72 }
+    : { name: 'Denim Shorts', shade: denim[get().shorts], price: 62 },
 ]
 let timeout = 0,
   ctx: AudioContext
@@ -148,11 +162,28 @@ useShop.subscribe((state, prev) => {
     say('Bag saved for this visit only')
   }
 })
+export function selectLook(look: number) {
+  const [, top, shorts, blouse, skirt] = looks[look]
+  set({ look, top, shorts, blouse, skirt })
+}
+export function matchesLook(
+  look: number,
+  { top, shorts, blouse, skirt }: Pick<State, 'top' | 'shorts' | 'blouse' | 'skirt'>,
+) {
+  const [, t, b, d, p] = looks[look]
+  return top === t && shorts === b && blouse === d && skirt === p
+}
+function style(changes: Partial<Pick<State, 'top' | 'shorts' | 'blouse' | 'skirt'>>) {
+  const outfit = { ...get(), ...changes }
+  const match = looks.findIndex((_, i) => matchesLook(i, outfit))
+  set({ ...changes, look: match < 0 ? get().look : match })
+}
+export function selectGarment(piece: 'blouse' | 'skirt', active: boolean) {
+  if (get()[piece] === active) return
+  style(piece === 'blouse' ? { blouse: active, top: 0 } : { skirt: active, shorts: 0 })
+}
 export function selectFabric(part: 'top' | 'shorts', index: number) {
-  const top = part === 'top' ? index : get().top
-  const shorts = part === 'shorts' ? index : get().shorts
-  const match = looks.findIndex(([, t, b]) => t === top && b === shorts)
-  set({ top, shorts, look: match < 0 ? get().look : match })
+  style({ [part]: index })
 }
 export function resetView() {
   const s = get()

@@ -1104,3 +1104,67 @@ input:focus-visible,
     top: max(92px, calc(82px + env(safe-area-inset-top)));
   }
 }
+
+.cuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cuts button {
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  min-height: 52px;
+  font-size: 13px;
+  font-weight: 520;
+  color: #67534b;
+}
+.cuts button:hover {
+  background: #f8eee4;
+}
+.cuts button[aria-pressed='true'] {
+  border-color: #5b453a;
+  background: #f1e7dc;
+  color: #31211c;
+}
+.polka,
+.swatch.polka {
+  background-image:
+    radial-gradient(#171313 1px, transparent 1.2px), radial-gradient(#171313 1px, transparent 1.2px);
+  background-position:
+    0 0,
+    4px 4px;
+  background-size: 8px 8px;
+}
+@media (max-width: 729px), (max-height: 560px) {
+  .cuts button {
+    min-height: 43px;
+  }
+  .choice {
+    padding: 10px 0 13px;
+  }
+  .drawer:has(.cuts) .sheetTitle {
+    margin-bottom: 4px;
+  }
+  .choice .mt-3 {
+    margin-top: 10px;
+  }
+  .drawer:has(.cuts) .pieces .option {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .cuts button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .pieces .option svg {
+    display: none;
+  }
+  .drawer:has(.cuts) .pieces .option {
+    font-size: 10px;
+  }
+}

@@ -32,14 +32,18 @@ const server = await createServer({
 })
 try {
   const store = await server.ssrLoadModule('/src/store.ts')
-  const { get, set, mode, selectFabric, items, add, parseBag, resetView } = store
+  const { get, set, mode, selectFabric, selectLook, selectGarment, items, add, parseBag, resetView } =
+    store
   assert.deepEqual(get().bag, [])
   for (const raw of ['null', '{}', '[null,{},{"price":-1}]']) assert.deepEqual(parseBag(raw), [])
+  assert.equal(items()[0].name, 'Dot Blouse')
   for (const [i, [, top, shorts]] of store.looks.entries()) {
+    selectLook(i)
     selectFabric('top', top)
     selectFabric('shorts', shorts)
     assert.equal(get().look, i)
   }
+  selectLook(1)
   selectFabric('top', 0)
   selectFabric('shorts', 0)
   add(...items())
@@ -88,17 +92,47 @@ try {
     assert.ok(a, title)
     return a
   }
-  const products = new Set(actions.filter((a) => a.item).map((a) => a.item().name))
-  assert.equal(products.size, 35)
-  assert.equal(model.hotspots.length, 4)
+  const products = new Set()
+  const visibleActions = () => {
+    const names = new Set()
+    root.traverseVisible((o) => {
+      const a = o.userData.action
+      if (!a) return
+      names.add(name(a))
+      if (a.item) products.add(a.item().name)
+    })
+    return names
+  }
+  for (const blouse of [false, true])
+    for (const skirt of [false, true]) {
+      selectGarment('blouse', blouse)
+      selectGarment('skirt', skirt)
+      step()
+      const names = visibleActions()
+      assert.equal(names.has('Off-shoulder dot blouse'), blouse)
+      assert.equal(names.has('Swiss-dot lace halter'), !blouse)
+      assert.equal(names.has('Satin bow'), blouse)
+      assert.equal(names.has('Unfasten pearl clasp'), !blouse)
+      assert.equal(names.has('Pleated skirt'), skirt)
+      assert.equal(names.has('Raw-hem denim shorts'), !skirt)
+      assert.equal(names.has('Unzip fly'), !skirt)
+      assert.equal(items()[0].name, blouse ? 'Dot Blouse' : 'Lace Halter')
+      assert.equal(items()[1].name, skirt ? 'Pleated Skirt' : 'Denim Shorts')
+    }
+  assert.equal(products.size, 37)
+  assert.equal(model.hotspots.length, 5)
   const camera = new T.PerspectiveCamera(38, 1160 / 750, 0.003, 30)
   const center = new T.Vector3(0, 1.292, 0)
   camera.position.setFromSphericalCoords(2.119, Math.PI / 2 - 0.102, 0.229).add(center)
   camera.lookAt(center)
   camera.updateMatrixWorld()
   const pick = createPicker(root, camera)
+  assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Off-shoulder dot blouse')
+  selectLook(1)
+  step()
   assert.equal(name(pick(530 / 580 - 1, 1 - 300 / 375).a), 'Swiss-dot lace halter')
   for (const { o, p, a } of model.hotspots) {
+    if (name(a) === 'Satin bow') continue
     const point = o.localToWorld(new T.Vector3(...p)).project(camera)
     assert.ok(pick(point.x, point.y), name(a))
   }

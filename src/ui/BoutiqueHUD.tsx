@@ -31,6 +31,13 @@ import {
   clasp,
   colors,
   denim,
+  dots,
+  dotColors,
+  pleats,
+  skirtColors,
+  selectLook,
+  matchesLook,
+  selectGarment,
   get,
   items,
   lace,
@@ -89,15 +96,69 @@ function Icon({
     </button>
   )
 }
+function Cut({ name }: { name: string }) {
+  return (
+    <svg
+      viewBox="0 0 36 34"
+      width="32"
+      height="30"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {name === 'Dot blouse' ? (
+        <>
+          <path
+            d="M8 4 Q18 12 28 4 Q35 4 34 12 L29 13 L26 18 L31 29 Q18 33 5 29 L10 18 L7 13 L2 12 Q1 4 8 4Z"
+            fill="#fffcf5"
+          />
+          <path d="M10 17 H26 V19 H10Z M18 18 Q9 20 13 23 L18 19 Q26 26 23 20 Z" fill="currentColor" />
+          <path
+            d="M8 8h.2 M14 11h.2 M19 12h.2 M25 9h.2 M10 13h.2 M23 14h.2 M27 24h.2 M11 26h.2 M20 28h.2 M29 8h.2"
+            strokeWidth="2"
+          />
+        </>
+      ) : name === 'Lace halter' ? (
+        <>
+          <path d="M11 8 Q12 1 18 1 Q24 1 25 8 M11 8 L18 16 L25 8 Q31 12 28 17 L31 27 L22 32 L18 17 L14 32 L5 27 L8 17 Q5 12 11 8Z" />
+          <path d="M8 17 Q12 19 18 16 Q24 19 28 17 M12 18L9 27 M24 18L27 27" />
+        </>
+      ) : name === 'Shorts' ? (
+        <>
+          <path d="M6 6 Q18 9 30 6 L33 27 L20 29 L18 22 L16 29 L3 27Z M6 10 Q18 13 30 10 M18 11V20 M5 17 Q12 16 12 11 M31 17 Q24 16 24 11 M4 25L16 27 M20 27L32 25" />
+        </>
+      ) : (
+        <path d="M8 5 Q18 7 28 5 L34 28 Q18 32 2 28 Z M7 10 Q18 12 29 10 M12 11L9 29 M16 11L15 30 M20 11L21 30 M24 11L27 29" />
+      )}
+    </svg>
+  )
+}
 function Swatches({ bottom = false }: { bottom?: boolean }) {
-  const choice = useShop((s) => (bottom ? s.shorts : s.top)),
-    list = bottom ? denim : lace,
-    item = items()[+bottom]
+  const { blouse, skirt, shorts, top } = useShop()
+  const choice = bottom ? shorts : top,
+    list = bottom ? (skirt ? pleats : denim) : blouse ? dots : lace
+  const palette = bottom ? (skirt ? skirtColors : colors.slice(4)) : blouse ? dotColors : colors
+  const cuts = bottom ? ['Shorts', 'Pleated skirt'] : ['Dot blouse', 'Lace halter']
+  const item = items()[+bottom]
   return (
     <section className="choice">
-      <div className="flex justify-between items-center">
-        <b>{item.name}</b>
-        <span>${item.price}</span>
+      <div className="cuts" role="group" aria-label={bottom ? 'Bottom' : 'Top'}>
+        {cuts.map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={bottom ? +skirt === i : +!blouse === i}
+            onClick={() => {
+              selectGarment(bottom ? 'skirt' : 'blouse', bottom ? i === 1 : i === 0)
+              chime(581)
+            }}
+          >
+            <Cut name={name} />
+            {name}
+          </button>
+        ))}
       </div>
       <div className="flex items-center gap-3 mt-3">
         {list.map((name, i) => (
@@ -106,8 +167,10 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
             aria-label={name}
             aria-pressed={i === choice}
             key={name}
-            className={'swatch ' + (bottom ? 'twill ' : '') + (choice === i ? 'chosen' : '')}
-            style={{ backgroundColor: colors[bottom ? i + 4 : i] }}
+            className={
+              'swatch ' + (bottom ? 'twill ' : blouse ? 'polka ' : '') + (choice === i ? 'chosen' : '')
+            }
+            style={{ backgroundColor: palette[i] }}
             onClick={() => {
               selectFabric(bottom ? 'shorts' : 'top', i)
               chime(562)
@@ -120,11 +183,12 @@ function Swatches({ bottom = false }: { bottom?: boolean }) {
   )
 }
 function Styling() {
-  const { look, top, shorts } = useShop()
-  const custom = top !== looks[look][1] || shorts !== looks[look][2]
+  const state = useShop(),
+    { look, top, shorts, blouse, skirt } = state
+  const custom = !matchesLook(look, state)
   function change(d: number) {
     const i = (look + d + looks.length) % looks.length
-    set({ look: i, top: looks[i][1], shorts: looks[i][2] })
+    selectLook(i)
     chime(581)
   }
   return (
@@ -137,7 +201,7 @@ function Styling() {
             <>
               <span>Look 0{look + 1}</span>
               <i />
-              04
+              {String(looks.length).padStart(2, '0')}
             </>
           )}
         </div>
@@ -153,10 +217,13 @@ function Styling() {
       </div>
       <button className="styleButton" onClick={() => set({ panel: 'style' })}>
         <span className="chips" aria-hidden>
-          <i style={{ backgroundColor: colors[top] }} />
-          <i style={{ backgroundColor: colors[4 + shorts] }} />
+          <i
+            className={blouse ? 'polka' : ''}
+            style={{ backgroundColor: blouse ? dotColors[top] : colors[top] }}
+          />
+          <i style={{ backgroundColor: skirt ? skirtColors[shorts] : colors[4 + shorts] }} />
         </span>
-        Style look <ChevronUp size={16} />
+        Change outfit <ChevronUp size={16} />
       </button>
     </footer>
   )
@@ -293,7 +360,7 @@ function LightMenu() {
 }
 const titles: Record<string, string> = {
   bag: 'Your bag',
-  style: 'Style look',
+  style: 'Change outfit',
   light: 'Lighting',
   care: 'Garment care',
   help: 'Boutique guide',
@@ -369,7 +436,7 @@ function Panel() {
               {items().map((item) => (
                 <button key={item.name} className="option" onClick={() => add(item)}>
                   <Plus size={15} />
-                  {item.name}
+                  {item.name} · ${item.price}
                 </button>
               ))}
             </div>
@@ -421,7 +488,7 @@ function Panel() {
               className="cta w-full"
               onClick={() => {
                 mode('Studio')
-                set({ top: 1, shorts: 1, look: 1 })
+                selectLook(2)
               }}
             >
               Try the pairing
@@ -432,9 +499,9 @@ function Panel() {
           <>
             <b>Studio</b>
             <p>
-              Drag the room to orbit. Scroll to zoom and Shift-drag to pan. Click a white point to use a
-              detail. Brush the lace or drag a strand of pearls. Battery saver lowers 3D resolution and
-              lighting detail.
+              Choose Change outfit to swap tops, bottoms and colors. Drag the room to orbit. Scroll to
+              zoom and Shift-drag to pan. Click a white point to use a detail. Brush the lace or drag a
+              strand of pearls. Battery saver lowers 3D resolution and lighting detail.
             </p>
             <b>Walk</b>
             <p>
@@ -449,16 +516,20 @@ function Panel() {
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
-                ['Clasp', clasp],
-                ['Zipper', zip],
-                ['Care tag', tag],
-                [
-                  'Button',
-                  () => {
-                    set({ button: !get().button })
-                    say(get().button ? 'Button fastened' : 'Button undone')
-                  },
-                ],
+                ...(!get().blouse ? [['Clasp', clasp]] : []),
+                ...(!get().skirt
+                  ? [
+                      ['Zipper', zip],
+                      ['Care tag', tag],
+                      [
+                        'Button',
+                        () => {
+                          set({ button: !get().button })
+                          say(get().button ? 'Button fastened' : 'Button undone')
+                        },
+                      ],
+                    ]
+                  : []),
               ].map(([text, f]) => (
                 <button
                   key={text as string}
@@ -518,6 +589,17 @@ export function BoutiqueHUD() {
     { ready, mode: current, panel, bag, detail } = s
   const [full, fullscreen] = useState(false)
   useDialogFocus(panel)
+  useEffect(() => {
+    if (!s.fallback) return
+    const poster = document.querySelector<HTMLImageElement>('#opening')
+    if (!poster) return
+    const key = (s.blouse ? 'blouse' : 'halter') + (s.skirt ? 'Skirt' : 'Shorts')
+    const image = poster.dataset[key]
+    if (image) poster.src = image
+    poster.alt = items()
+      .map((i) => i.name)
+      .join(' with ')
+  }, [s.fallback, s.blouse, s.skirt])
   useEffect(() => {
     const fn = () => fullscreen(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', fn)
@@ -643,7 +725,7 @@ export function BoutiqueHUD() {
       )}
       {s.fallback && (
         <div role="status" className="catalogNotice glass">
-          3D unavailable · Swatches only{' '}
+          Still preview · Default colors{' '}
           <button className="link" onClick={() => location.reload()}>
             Retry
           </button>

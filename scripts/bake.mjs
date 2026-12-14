@@ -19,7 +19,7 @@ const server = await createServer({
         if (id.endsWith('ProceduralFabricMaps.ts')) {
           return (
             code.slice(0, code.indexOf('export function canvas')) +
-            'export const label=()=>null, surface=()=>null, fabricMaps=()=>new Proxy({},{get:()=>null})'
+            'export const canvas=()=>null, label=()=>null, surface=()=>null, fabricMaps=()=>new Proxy({},{get:()=>null})'
           )
         }
       },
@@ -29,6 +29,10 @@ const server = await createServer({
 try {
   const { mannequin } = await server.ssrLoadModule('/src/scene/HeroMannequin.tsx')
   const model = await server.ssrLoadModule('/src/scene/model.ts')
+  // The original bake belongs to the lace and denim set.
+  const { set } = await server.ssrLoadModule('/src/store.ts')
+  const blouse = process.argv.includes('--blouse')
+  set({ blouse, skirt: false })
   model.init()
   const root = new T.Group()
   mannequin(root)
@@ -38,14 +42,19 @@ try {
     all = [],
     lace = []
   const { m } = model
-  root.traverse((o) => {
+  root.traverseVisible((o) => {
     if (!o.isMesh || o.isInstancedMesh || !o.material.visible) return
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
-    if ([m.ceramic, m.jean, m.lined, m.cotton].includes(o.material))
+    if (
+      blouse
+        ? o.userData.poplin || (o.material === m.ceramic && targets.length === 0)
+        : [m.ceramic, m.jean, m.lined, m.cotton].includes(o.material)
+    )
       targets.push({
         g,
-        id:
-          o.material === m.cotton
+        id: o.userData.poplin
+          ? 'poplin'
+          : o.material === m.cotton
             ? 'sheer'
             : o.material === m.lined
               ? 'cup'
@@ -59,7 +68,7 @@ try {
     else all.push(geom)
   })
   const bvh = new MeshBVH(mergeGeometries(all)),
-    gauze = new MeshBVH(mergeGeometries(lace))
+    gauze = !lace.length ? null : new MeshBVH(mergeGeometries(lace))
   const ray = new T.Ray(),
     n = new T.Vector3(),
     q = new T.Quaternion(),
@@ -84,7 +93,7 @@ try {
         ray.direction.copy(d).applyQuaternion(q)
         const weight = 1 - 0.39 * ray.direction.x + 0.25 * ray.direction.y
         const solid = bvh.raycastFirst(ray, T.DoubleSide, 0.00008, 0.235)
-        const sheer = gauze.raycastFirst(ray, T.DoubleSide, 0.00008, 0.14)
+        const sheer = gauze?.raycastFirst(ray, T.DoubleSide, 0.00008, 0.14)
         const occlusion = solid ? Math.exp(-solid.distance / 0.093) : 0
         const attenuation = sheer ? 0.57 * Math.exp(-sheer.distance / 0.073) : 0
         visible += weight * (1 - occlusion) * (1 - attenuation)
@@ -95,7 +104,10 @@ try {
     results.push(data.toString('base64'))
     console.log(id, data.length, Math.round(data.reduce((a, b) => a + b, 0) / data.length))
   }
-  fs.writeFileSync('src/scene/visibility.json', JSON.stringify(results))
+  fs.writeFileSync(
+    blouse ? 'src/scene/blouseLight.json' : 'src/scene/visibility.json',
+    JSON.stringify(results),
+  )
 } finally {
   await server.close()
 }
