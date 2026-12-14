@@ -41,6 +41,13 @@ async function run() {
       assert.equal(await page.locator('.catalogNotice').isVisible(), fallback)
       if (!fallback) {
         assert.equal(await page.locator('#opening').isVisible(), false)
+        await tap('[title="Menu"]')
+        const saver = page.getByRole('button', { name: /Battery saver/ })
+        for (const active of ['true', 'false']) {
+          await saver.tap()
+          assert.equal(await saver.getAttribute('aria-pressed'), active)
+        }
+        await page.keyboard.press('Escape')
         for (const view of ['Full look', 'Back view', 'Close-up', 'Studio angle']) {
           await tap('[title="Camera views"]')
           await page.getByRole('button', { name: view, exact: true }).tap()

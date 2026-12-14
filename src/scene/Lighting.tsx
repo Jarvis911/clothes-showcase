@@ -19,13 +19,11 @@ uniform float focus;
 uniform float aperture;
 uniform float power;
 uniform float economy;
-uniform vec2 renderScale;
+uniform float inMotion;
 void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,out vec4 outColor){
- vec2 center=uv*renderScale;
- bool moving=renderScale.x<.999;
- float viewZ=-getViewZ(moving?readDepth(center):depth);
+ float viewZ=-getViewZ(depth);
  float blur=aperture*smoothstep(.32,1.96,abs(viewZ-focus));
- vec3 c=moving?texture2D(inputBuffer,center).rgb:inputColor.rgb;
+ vec3 c=inputColor.rgb;
  float w=1.0;
  float ao=0.;
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -34,11 +32,11 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,const in float depth,ou
  // In-focus pixels need only a small depth kernel for contact shadows.
  int taps=blur>.2 ? 16 : 8;
  if (economy>.5) taps/=2;
- if(moving)taps=blur>.2?4:0;
+ if(inMotion>.5)taps=blur>.2?4:0;
  for(int i=0;i<taps;i++){
   dir=mat2(-.737,.676,-.676,-.737)*dir;
   float r=sqrt((float(i)+.5)/float(taps));
-  vec2 q=clamp(center+dir*texelSize*r*max(blur,5.)*renderScale,texelSize,renderScale-texelSize);
+  vec2 q=clamp(uv+dir*texelSize*r*max(blur,5.),texelSize,1.-texelSize);
   float z=-getViewZ(readDepth(q));
   float d=(viewZ-z)/max(.05,viewZ);
   ao+=smoothstep(.002,.016,d)*(1.-smoothstep(.03,.13,d));
@@ -68,12 +66,12 @@ export function Lighting() {
       aperture = new T.Uniform(4),
       power = new T.Uniform(1),
       economy = new T.Uniform(0)
-    const renderScale = new T.Uniform(new T.Vector2(1, 1))
+    const inMotion = new T.Uniform(0)
     const fx = new Effect('AtelierLens', fragment, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
       uniforms: new Map<string, T.Uniform>([
-        ['renderScale', renderScale],
+        ['inMotion', inMotion],
         ['focus', focus],
         ['aperture', aperture],
         ['power', power],
@@ -91,30 +89,52 @@ export function Lighting() {
     const lens = new EffectPass(camera, fx, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }))
     composer.addPass(room)
     composer.addPass(lens)
-    // The only consumer of depth is the final pass to the screen. It can
-    // sample the resolved scene depth directly, with no second depth copy.
-    if (composer.inputBuffer.depthTexture && lens.renderToScreen) {
-      lens.setDepthTexture(composer.inputBuffer.depthTexture)
-      room.needsDepthBlit = false
-    }
+    // Resolve only the pixels we actually render. A scissor on a full-size
+    // multisampled target still incurs full-size color and depth resolves.
+    const cpuRenderer = software(gl)
+    const preview = composer.inputBuffer.clone()
+    preview.samples = 0
+    let previous: T.WebGLRenderTarget | undefined
     return {
       composer,
       focus,
       aperture,
       power,
       economy,
-      renderScale,
+      preview,
+      scale: cpuRenderer ? 0.5 : 0.64,
+      render(moving: boolean, dt: number) {
+        const target = moving ? preview : composer.inputBuffer
+        if (target !== previous) {
+          lens.setDepthTexture(target.depthTexture!)
+          previous = target
+        }
+        inMotion.value = +moving
+        room.render(gl, target, null, dt)
+        lens.render(gl, target, null, dt)
+      },
       filter: createViewFilter(),
       lod: detailFilter(),
-      motion: motionBudget(),
+      motion: motionBudget(cpuRenderer),
     }
   }, [gl, camera])
   useEffect(() => {
     post.economy.value = saver ? 1 : 0
     post.composer.multisampling = saver || software(gl) ? 0 : 2
     post.composer.setSize(size.width, size.height)
+    const { width, height } = post.composer.inputBuffer
+    post.preview.setSize(
+      Math.max(1, Math.round(width * post.scale)),
+      Math.max(1, Math.round(height * post.scale)),
+    )
   }, [size, viewport.dpr, post, saver, gl])
-  useEffect(() => () => post.composer.dispose(), [post])
+  useEffect(
+    () => () => {
+      post.preview.dispose()
+      post.composer.dispose()
+    },
+    [post],
+  )
   useEffect(() => {
     gl.shadowMap.needsUpdate = true
   }, [gl, night, sun])
@@ -134,30 +154,21 @@ export function Lighting() {
       !gl.shadowMap.needsUpdate &&
       !gl.shadowMap.autoUpdate &&
       scene.matrixWorldAutoUpdate
-    // Use a subregion of the existing render target while orbiting on slower
-    // devices. The final pass upscales that subregion without reallocating buffers.
-    const scale = post.motion(camera, dt, get().ready && !get().detail && !get().panel)
-    const target = post.composer.inputBuffer
-    const w = Math.round(target.width * scale),
-      h = Math.round(target.height * scale)
-    target.viewport.set(0, 0, w, h)
-    target.scissor.set(0, 0, w, h)
-    target.scissorTest = scale < 1
-    post.renderScale.value.set(w / target.width, h / target.height)
-    if (scale < 1) invalidate()
+    const moving = post.motion(camera, dt, get().ready && !get().detail && !get().panel)
+    if (moving) invalidate()
     if (filter) {
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate = false
       try {
         post.filter.limit(scene, camera)
-        if (!get().detail) post.lod.limit(scene, camera)
-        post.composer.render(dt)
+        if (!get().detail) post.lod.limit(scene, camera, moving)
+        post.render(moving, dt)
       } finally {
         post.lod.restore()
         post.filter.restore()
         scene.matrixWorldAutoUpdate = true
       }
-    } else post.composer.render(dt)
+    } else post.render(moving, dt)
     if (!get().ready && !get().fallback)
       requestAnimationFrame(() => {
         if (get().fallback || get().ready) return

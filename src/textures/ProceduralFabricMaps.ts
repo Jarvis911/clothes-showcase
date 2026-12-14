@@ -39,7 +39,8 @@ function normal(t: T.Texture, strength: number) {
       for (let j = 0; j < d.length; j += 4) {
         const x = (data[(j - 4) & 16777215] - data[(j + 4) & 16777215]) * strength
         const y = (data[(j + 8192) & 16777215] - data[(j - 8192) & 16777215]) * strength
-        const z = 127 / Math.hypot(x, y, 1)
+        // Gradients are bounded byte differences, so the squared length is safe.
+        const z = 127 / Math.sqrt(x * x + y * y + 1)
         d[j] = 128 + x * z
         d[j + 1] = 128 + y * z
         d[j + 2] = 128 + z
@@ -128,6 +129,7 @@ export function fabricMaps() {
     },
     false,
   )
+  const thread = Array.from({ length: 8 }, (_, i) => 110 + 65 * Math.sin((i * Math.PI) / 8))
   const twill = canvas(
     2048,
     2048,
@@ -138,8 +140,7 @@ export function fabricMaps() {
         for (let x = 0; x < 2048; x++) {
           let j = (y * 2048 + x) * 4
           const warp = ((x >> 3) + (y >> 3)) % 4 !== 0
-          const val =
-            110 + 65 * Math.sin(((warp ? x % 8 : y % 8) * Math.PI) / 8) + (warp ? 20 : -48) + rand() * 40
+          const val = thread[(warp ? x : y) & 7] + (warp ? 20 : -48) + rand() * 40
           a[j] = a[j + 1] = a[j + 2] = val
           a[j + 3] = 255
         }
@@ -155,12 +156,14 @@ export function fabricMaps() {
         const data = b.createImageData(size, size)
         for (let i = 0; i < data.data.length; i += 4) {
           const v = rand() * 255
-          data.data.set([v, v, v, 255], i)
+          data.data[i] = data.data[i + 1] = data.data[i + 2] = v
+          data.data[i + 3] = 255
         }
         b.putImageData(data, 0, 0)
       })
       c.globalAlpha = size === 2048 ? 0.28 : size <= 32 ? 0.077 : 0.148
       c.drawImage(n.image, 0, 0, 2048, 2048)
+      n.image.width = 0
     }
     // Slubs and lighter warp ends are elongated along the grain of the twill.
     const noise = rng(78)
@@ -212,17 +215,27 @@ export function surface(kind: 'oak' | 'stone' | 'plaster' | 'knit') {
   const rand = rng()
   return canvas(1024, 1024, (c) => {
     const d = c.createImageData(1024, 1024)
+    const grain = kind === 'oak' || kind === 'stone'
+    const bend = grain ? Array.from({ length: 1024 }, (_, x) => 0.5 * Math.sin(x / 60)) : []
+    // The knit repeats every eight rows.
+    const loops =
+      kind === 'knit'
+        ? Array.from(
+            { length: 8192 },
+            (_, i) => 202 + 30 * Math.cos((i % 1024) * 0.8 + Math.abs(4 - (i >> 10)) * 0.66),
+          )
+        : []
     for (let y = 0; y < 1024; y++)
       for (let x = 0; x < 1024; x++) {
         const i = 4 * (y * 1024 + x),
-          t = y + 0.5 * Math.sin(x / 60) + 7 * Math.sin(y * 0.02 + x * 0.007)
+          t = grain ? y + bend[x] + 7 * Math.sin(y * 0.02 + x * 0.007) : 0
         const v =
           kind === 'oak'
             ? 222 + 10 * Math.sin(t * 0.43) + 8 * Math.sin(t * 0.075) + 6 * Math.cos(t * 2) + rand() * 15
             : kind === 'stone'
               ? 226 + 8 * Math.sin(t * 0.04) + rand() * 20 - (rand() < 0.034 ? 60 : 0)
               : kind === 'knit'
-                ? 202 + 30 * Math.cos(x * 0.8 + Math.abs(4 - (y % 8)) * 0.66) + rand() * 22
+                ? loops[(y % 8) * 1024 + x] + rand() * 22
                 : 233 + rand() * 22
         d.data[i] = d.data[i + 1] = d.data[i + 2] = v
         d.data[i + 3] = 255

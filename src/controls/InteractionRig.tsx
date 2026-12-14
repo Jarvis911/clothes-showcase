@@ -39,7 +39,8 @@ export function InteractionRig({ root }: { root: T.Group }) {
     const el = gl.domElement,
       pick = createPicker(root, camera),
       tip = document.getElementById('tip')!
-    let down = false,
+    let draggedProp = false,
+      down = false,
       dx = 0,
       dy = 0,
       total = 0,
@@ -124,8 +125,8 @@ export function InteractionRig({ root }: { root: T.Group }) {
       return pick((e.clientX / el.clientWidth) * 2 - 1, 1 - (e.clientY / el.clientHeight) * 2)
     }
     function start(e: PointerEvent) {
-      wake()
       el.setPointerCapture(e.pointerId)
+      if (!down) draggedProp = false
       down = true
       dx = e.clientX
       dy = e.clientY
@@ -148,7 +149,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
         if (s.detail) set({ zoom: clamp(s.zoom * ratio, 0.01, 0.29) })
         else if (s.mode !== 'Walk' && !s.inspectWalk)
           rig.distance = clamp(rig.distance * ratio, 0.48, 3.76)
-        wake()
+        invalidate()
         return
       }
       if (down && touches.has(e.pointerId)) {
@@ -158,10 +159,14 @@ export function InteractionRig({ root }: { root: T.Group }) {
         dy = e.clientY
         total += Math.abs(x) + Math.abs(y)
         if (total < 4) return
-        wake()
-        if (target?.drag && !e.shiftKey && e.buttons !== 2 && s.mode !== 'Inspect' && !e.altKey)
+        // Camera gestures only need frames until the pose converges. Cloth
+        // and articulated props still need time to finish their spring motion.
+        invalidate()
+        if (target?.drag && !e.shiftKey && e.buttons !== 2 && s.mode !== 'Inspect' && !e.altKey) {
+          draggedProp = true
           target.drag(x, y)
-        else if (s.mode === 'Walk' || (s.inspectWalk && !s.detail)) {
+          wake()
+        } else if (s.mode === 'Walk' || (s.inspectWalk && !s.detail)) {
           rig.yaw -= x * 0.0034
           rig.pitch = clamp(rig.pitch + y * 0.0034, -1.36, 1.36)
         } else if (e.shiftKey || e.buttons === 2) {
@@ -198,8 +203,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
         return
       }
       down = false
-      wake()
-      if (total >= 4 && target?.drag) changed()
+      if (draggedProp) changed()
       if (total >= 4 || e.button === 2) return
       const r = hit(e)
       if (!r) return
@@ -235,6 +239,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
         })
       } else if (a.click) {
         a.click(h)
+        wake()
         changed()
         chime(730)
       } else if (a.item) {
@@ -430,6 +435,16 @@ export function InteractionRig({ root }: { root: T.Group }) {
     const rotation = new T.Quaternion().setFromRotationMatrix(matrix)
     camera.quaternion.slerp(rotation, rig.orbit ? 1 : ease)
     camera.fov = T.MathUtils.lerp(camera.fov, fov, ease)
+    // Stop subpixel drift so the last full-resolution frame can go idle.
+    const approaching =
+      camera.position.distanceTo(desired) > 0.0002 ||
+      camera.quaternion.angleTo(rotation) > 0.0002 ||
+      Math.abs(camera.fov - fov) > 0.01
+    if (!approaching) {
+      camera.position.copy(desired)
+      camera.quaternion.copy(rotation)
+      camera.fov = fov
+    }
     // Keep the model above the phone's color sheet. A view offset keeps
     // the inspection plane parallel to the screen in landscape, too.
     const offsetY = stacked ? Math.min(size.height * 0.34, (sheetHeight - 42) / 2) : 0
@@ -469,14 +484,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
         'px)'
       el.hidden = Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1
     })
-    if (
-      now < rig.awake ||
-      k.size ||
-      camera.position.distanceTo(desired) > 0.0002 ||
-      camera.quaternion.angleTo(rotation) > 0.0002 ||
-      Math.abs(camera.fov - fov) > 0.01
-    )
-      invalidate()
+    if (now < rig.awake || k.size || approaching) invalidate()
   }, -0.5)
   return null
 }

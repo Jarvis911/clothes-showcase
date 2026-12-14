@@ -157,19 +157,66 @@ try {
   for (let i = 0; i < 5; i++) {
     moving.position.x += 0.02
     moving.updateMatrixWorld()
-    assert.equal(quality(moving, 1 / 30, true), i < 3 ? 1 : 0.68)
+    assert.equal(quality(moving, 1 / 30, true), i >= 3)
   }
-  assert.equal(quality(moving, 1 / 30, true), 1)
-  assert.equal(quality(moving, 1 / 30, false), 1)
+  assert.equal(quality(moving, 1 / 30, true), false)
+  function advance(dt) {
+    moving.position.x += 0.01
+    moving.updateMatrixWorld()
+    return quality(moving, dt, true)
+  }
+  assert.equal(advance(10), false) // first frame after a long idle
+  for (const dt of [0.03, 0.03, 0.016, 0.03, 0.03]) assert.equal(advance(dt), false)
+  assert.equal(advance(0.06), true)
+  assert.equal(quality(moving, 1 / 30, false), false)
+  const softwareBudget = motionBudget(true)
+  assert.equal(softwareBudget(moving, 1, false), false)
+  advance(0.016)
+  assert.equal(softwareBudget(moving, 0.016, true), true)
+  assert.equal(softwareBudget(moving, 0.016, true), false)
   const lod = detailFilter()
   const base = new Map()
   root.traverseVisible((o) => {
-    if (o.isInstancedMesh) base.set(o, o.geometry)
+    if (o.isMesh) base.set(o, o.geometry)
   })
   lod.limit(root, camera)
   assert.ok([...base].some(([o, g]) => o.geometry !== g))
   lod.restore()
   for (const [o, g] of base) assert.equal(o.geometry, g)
+  const grid = new T.Mesh(new T.PlaneGeometry(1, 1, 65, 21))
+  grid.position.z = -3
+  grid.updateMatrixWorld()
+  const originalGrid = grid.geometry
+  lod.limit(grid, camera, true)
+  assert.equal(grid.geometry.index.count, 33 * 11 * 6)
+  assert.equal(Math.max(...grid.geometry.index.array), 66 * 22 - 1)
+  assert.equal(grid.geometry.attributes, originalGrid.attributes)
+  lod.restore()
+  assert.equal(grid.geometry, originalGrid)
+  for (const cut of ['camisole', 'tailored', 'organza', 'ruche', 'sash', 'halter', 'blouse']) {
+    selectTop(cut)
+    step()
+    const meshes = new Map()
+    root.traverseVisible((o) => {
+      if (o.isMesh) meshes.set(o, o.geometry)
+    })
+    const triangles = () =>
+      [...meshes.keys()].reduce(
+        (total, o) =>
+          total +
+          ((o.geometry.index?.count ?? o.geometry.attributes.position.count) *
+            (o.isInstancedMesh ? o.count : 1)) /
+            3,
+        0,
+      )
+    lod.limit(root, camera)
+    const still = triangles()
+    lod.restore()
+    lod.limit(root, camera, true)
+    assert.ok(triangles() < still)
+    lod.restore()
+    for (const [o, g] of meshes) assert.equal(o.geometry, g)
+  }
   const pick = createPicker(root, camera)
   assert.equal(name(pick(-0.08, 0.03).a), 'Off-shoulder dot blouse')
   selectLook(0)
