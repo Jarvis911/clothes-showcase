@@ -18,7 +18,7 @@ import {
   group,
   lerp,
   m,
-  merge,
+  mergeFixture,
   pts,
   ring,
   rod,
@@ -66,7 +66,7 @@ export function racks(root: Parent) {
     }
     rod(frame, m.brass, [-1.07, 1.808, 0], [1.07, 1.808, 0], 0.017)
     rod(frame, m.brass, [-1.06, 0.153, 0], [1.06, 0.153, 0], 0.013)
-    merge(frame)
+    mergeFixture(frame)
     action(frame, {
       name: styles[index] + ' collection',
       click: () => say(styles[index] + '  ·  Select a garment to see its tag'),
@@ -108,7 +108,7 @@ export function racks(root: Parent) {
         [0.212, -0.16, 0],
       ])
       rod(k, wood, [-0.203, -0.153, 0], [0.203, -0.153, 0], 0.006)
-      merge(k)
+      mergeFixture(k)
       const shades = [
         ['Pearl', 'Ivory', 'Shell', 'Petal', 'Mist', 'Ivory', 'Dusk'],
         ['Slate', 'Ivory', 'Sand', 'Bone', 'Ash', 'Apricot', 'Champagne'],
@@ -275,7 +275,7 @@ export function racks(root: Parent) {
         o.position.y -= 0.003
         o.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), thread.getTangentAt(n / 190))
       })
-      merge(cloth)
+      mergeFixture(cloth)
       // Include the maximum vertex shader displacement in the view test.
       for (const part of cloth.children)
         if (part instanceof T.Mesh && part.material === material) part.userData.sway = ripple

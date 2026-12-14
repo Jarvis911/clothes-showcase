@@ -19,7 +19,7 @@ import {
   frames,
   group,
   m,
-  merge,
+  mergeFixture,
   pts,
   rod,
   sheet,
@@ -126,7 +126,7 @@ export function fittingRooms(root: Parent) {
         0.065,
       )
     ball(seat, m.cream, 0, 0.401, 0, 0.264, 0.066, 0.264)
-    merge(seat)
+    mergeFixture(seat)
     action(seat, {
       name: 'Move ottoman',
       drag: (dx) => (seat.position.x = T.MathUtils.clamp(seat.position.x + dx * 0.004, -0.6, 0.61)),
@@ -138,7 +138,7 @@ export function fittingRooms(root: Parent) {
     action(bell, { name: 'Call stylist', click: () => set({ panel: 'stylist' }) })
     const rail = (u: number): P => [1.84 * (u - 0.5), 2.63, 0.776 + 0.254 * sin(PI * u)]
     tube(walls, m.brass, 0.013, pts(32, rail))
-    merge(walls)
+    mergeFixture(walls)
     const curtain = group(g),
       open = new Spring(x < 2 ? 1 : 0.24, 77, 16),
       flutter = new Spring(0, 41, 5)

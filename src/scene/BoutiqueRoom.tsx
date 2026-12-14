@@ -63,6 +63,7 @@ function architecture(root: Parent) {
     },
   )
   boards.userData.ignorePick = true
+  boards.userData.staticBoards = true
   set.forEach((_, i) => boards.setColorAt(i, new T.Color().setScalar(0.71 + 0.34 * rand())))
   floor.rotation.y = PI / 4
   const room = group(root)
@@ -126,7 +127,7 @@ function architecture(root: Parent) {
     }
   }
 }
-export function build() {
+export function build(onFirstWear?: (group: T.Group) => void) {
   init()
   const root = new T.Group()
   architecture(root)
@@ -137,10 +138,6 @@ export function build() {
   })
   blinds(root)
   const form = group(root)
-  mannequin(form)
-  form.traverse((o) => {
-    if (o instanceof T.Mesh && !o.material.transparent && o.renderOrder === 0) o.renderOrder = -1
-  })
   // One scalar per vertex on the neutral form. Contact light follows
   // textile deformation. Direct light and reflections are still dynamic.
   function light(o: T.Mesh, encoded: string) {
@@ -155,36 +152,55 @@ export function build() {
         : o.material === m.jean
           ? 0.26 + 0.74 * amount
           : 0.14 + 0.86 * amount ** 1.6
-      color.set([v, v * (1 - 0.045 * (1 - amount)), v * (1 - 0.08 * (1 - amount))], 3 * i)
+      color[i * 3] = v
+      color[i * 3 + 1] = v * (1 - 0.045 * (1 - amount))
+      color[i * 3 + 2] = v * (1 - 0.08 * (1 - amount))
     }
     return new T.BufferAttribute(color, 3)
   }
-  let index = 0
-  form.traverse((o) => {
-    if (!(o instanceof T.Mesh)) return
-    if (o.userData.poplin) {
+  // visibility.json is baked in body, halter, shorts order. Loading shorts
+  // before the halter must not shift the per-vertex data for either garment.
+  const offsets = { body: 0, halter: 6, shorts: 10 }
+  function finish(part: T.Group) {
+    part.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      if (!o.material.transparent && o.renderOrder === 0) o.renderOrder = -1
+      if (o.userData.poplin) {
+        o.material.vertexColors = true
+        o.geometry.setAttribute('color', light(o, blouseLight[1]))
+        return
+      }
+      if (![m.cotton, m.lined, m.ceramic, m.jean].includes(o.material)) return
+      const kind = o.material === m.ceramic ? 'body' : o.material === m.jean ? 'shorts' : 'halter'
+      const index = offsets[kind]++
+      const original = light(o, visibility[index])
       o.material.vertexColors = true
-      o.geometry.setAttribute('color', light(o, blouseLight[1]))
-      return
-    }
-    if (![m.cotton, m.lined, m.ceramic, m.jean].includes(o.material)) return
-    const original = light(o, visibility[index++])
-    o.material.vertexColors = true
-    o.geometry.setAttribute('color', original)
-    if (index === 1) {
-      const dressed = light(o, blouseLight[0])
-      const camisole = light(o, camiLight[0])
-      let previous = 'halter'
-      frames.push(() => {
-        if (get().cut === previous) return
-        previous = get().cut
-        o.geometry.setAttribute(
-          'color',
-          previous === 'camisole' ? camisole : previous === 'halter' ? original : dressed,
-        )
-      })
-    }
-  })
+      o.geometry.setAttribute('color', original)
+      if (index === 0) {
+        const dressed = light(o, blouseLight[0])
+        const camisole = light(o, camiLight[0])
+        let previous = 'halter'
+        frames.push(() => {
+          if (get().cut === previous) return
+          previous = get().cut
+          o.geometry.setAttribute(
+            'color',
+            previous === 'camisole' ? camisole : previous === 'halter' ? original : dressed,
+          )
+        })
+      }
+    })
+  }
+  const dress = mannequin(
+    form,
+    onFirstWear &&
+      ((part) => {
+        finish(part)
+        onFirstWear(part)
+      }),
+  )
+  finish(form)
+  root.userData.prepareOutfit = dress
   pedestal(root)
   racks(root)
   olive(root, -2.36, -2.91)

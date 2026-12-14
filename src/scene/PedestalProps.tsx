@@ -16,7 +16,7 @@ import {
   frames,
   group,
   m,
-  merge,
+  mergeFixture,
   pts,
   ring,
   sheet,
@@ -44,13 +44,13 @@ export function pedestal(root: Parent) {
   cyl(base, porcelain, 0, 0.493, 0, 0.217, 0.986, 0.217, 88)
   cyl(base, m.brass, 0, 0.018, 0, 0.218, 0.03)
   ring(base, porcelain, 0, 0.984, 0, 0.212, 0.005)
-  merge(base)
+  mergeFixture(base)
   const tray = group(g, 0, 0.992, 0)
   cyl(tray, onyx, 0, 0, 0, 0.179, 0.012, 0.173, 8)
   cyl(tray, onyx, 0, 0.009, 0, 0.183, 0.009, 0.181, 8)
   const rim = pts(8, (u) => [0.178 * sin(u * tau), 0.017, 0.178 * cos(u * tau)])
   for (let i = 0; i < 8; i++) tube(tray, onyx, 0.005, rim.slice(i, i + 2))
-  merge(tray)
+  mergeFixture(tray)
   let angle = 0
   const turn = {
     name: 'Rotate tray',
@@ -85,7 +85,7 @@ export function pedestal(root: Parent) {
       4,
     )
   }
-  merge(ribs)
+  mergeFixture(ribs)
   const cherries = group(glass),
     red = mat('#ac001c', { clearcoat: 1, roughness: 0.19, metalness: 0.12 }),
     stem = mat('#5e5b1d')
@@ -99,7 +99,7 @@ export function pedestal(root: Parent) {
       [0.068, 0.255, 0.012],
     ])
   }
-  merge(cherries)
+  mergeFixture(cherries)
   const lift = new Spring(),
     fruit = new Spring()
   let raised = 0,

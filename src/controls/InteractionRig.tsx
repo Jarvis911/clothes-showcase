@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import * as T from 'three'
 import { Action, hotspots, V, wind } from '../scene/model'
 import { cameraViews, chime, get, mode, resetView, set, useShop } from '../store'
@@ -35,7 +35,7 @@ export function InteractionRig({ root }: { root: T.Group }) {
     }),
     [],
   )
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = gl.domElement,
       pick = createPicker(root, camera),
       tip = document.getElementById('tip')!
@@ -57,13 +57,11 @@ export function InteractionRig({ root }: { root: T.Group }) {
     }
     const unsub = useShop.subscribe((s, p) => {
       if (s.cut !== p.cut || s.bottom !== p.bottom) {
+        // Register new interaction pins before the wardrobe HUD commits.
+        root.userData.prepareOutfit()
         gl.shadowMap.needsUpdate = true
         tip.style.display = 'none'
         invalidate()
-      }
-      if (s.ready !== p.ready) {
-        invalidate()
-        return
       }
       if (p.detail && !s.detail) {
         rig.yaw = rig.savedYaw
@@ -79,11 +77,24 @@ export function InteractionRig({ root }: { root: T.Group }) {
         s.button !== p.button ||
         s.height !== p.height ||
         s.tag !== p.tag
-      )
+      ) {
         changed()
-      // A fabric recolor is complete in a single frame.
+        wake()
+      }
+      // Most panels only change the DOM. The styling and light sheets
+      // can reframe the camera on narrow screens and in landscape.
+      const sheet = (panel: string) => panel === 'style' || panel === 'light'
+      const reframe =
+        s.mode === 'Studio' &&
+        s.panel !== p.panel &&
+        (sheet(s.panel) || sheet(p.panel)) &&
+        (el.clientWidth < 1040 || el.clientHeight <= 540)
       if (
-        s.panel !== p.panel ||
+        reframe ||
+        s.mode !== p.mode ||
+        s.reset !== p.reset ||
+        s.detail !== p.detail ||
+        s.night !== p.night ||
         s.saver !== p.saver ||
         s.top !== p.top ||
         s.shorts !== p.shorts ||
@@ -94,18 +105,6 @@ export function InteractionRig({ root }: { root: T.Group }) {
         s.zoom !== p.zoom
       )
         invalidate()
-      if (
-        s.clasp !== p.clasp ||
-        s.night !== p.night ||
-        s.tag !== p.tag ||
-        s.button !== p.button ||
-        s.zip !== p.zip ||
-        s.mode !== p.mode ||
-        s.reset !== p.reset ||
-        s.detail !== p.detail ||
-        s.height !== p.height
-      )
-        wake()
     })
     // Refresh cached direct shadows once props have settled, instead of
     // retracing the shadow map on every frame of an orbit or drag.

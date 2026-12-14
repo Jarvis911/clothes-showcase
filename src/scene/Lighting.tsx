@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react'
 import * as T from 'three'
 import { get, set, useShop } from '../store'
 import { detailFilter, motionBudget, software } from './performance'
+import { testing } from '../controls/frameTest'
 import { createViewFilter } from './viewFilter'
 const fragment = `
 uniform float focus;
@@ -175,6 +176,9 @@ export function Lighting() {
         const poster = document.getElementById('opening')
         if (poster) poster.hidden = true
         set({ ready: true })
+        // Kick off the opt-in orbit after the first complete color pass,
+        // independently of when the store subscriber mounted.
+        if (testing || get().hotspots) invalidate()
       })
   }, 1)
   return (

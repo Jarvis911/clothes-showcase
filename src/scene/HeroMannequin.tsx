@@ -155,7 +155,7 @@ function jewelry(g: Parent) {
     pendant.rotation.z = swing.step(0, dt)
   })
 }
-export function mannequin(root: Parent) {
+export function mannequin(root: Parent, onFirstWear?: (group: T.Group) => void) {
   const base = group(root)
   base.rotation.y = 0.61
   const stand = group(base)
@@ -224,15 +224,28 @@ export function mannequin(root: Parent) {
     puff = group(g),
     mini = group(g),
     skirt = group(g)
-  // Keep each cut assembled between changes, but simulate only worn pieces.
+  // Bake tools request the complete form. In the browser, construct each
+  // garment once, and keep its animation state when it goes back on the rail.
+  const pending = new Map<T.Group, () => void>()
   function piece(target: T.Group, build: () => void) {
-    const start = frames.length
-    build()
-    const animate = frames.splice(start)
-    frames.push((dt, t) => {
-      if (target.visible) for (const f of animate) f(dt, t)
-    })
+    function assemble() {
+      const start = frames.length
+      build()
+      const animate = frames.splice(start)
+      if (target === buttons || target === puff || target === mini)
+        target.traverse((o) => {
+          if (o instanceof T.Mesh) o.userData.collection = true
+        })
+      frames.push((dt, t) => {
+        if (target.visible) for (const f of animate) f(dt, t)
+      })
+    }
+    if (onFirstWear && !target.visible) pending.set(target, assemble)
+    else assemble()
   }
+  let lastCut = '',
+    lastBottom = ''
+  dress()
   frames.push(dress)
   piece(lace, () => {
     jewelry(lace)
@@ -245,12 +258,11 @@ export function mannequin(root: Parent) {
   piece(buttons, () => buttonTop(buttons, body))
   piece(puff, () => organza(puff, body))
   piece(mini, () => denimMini(mini))
-  for (const garment of [buttons, puff, mini])
-    garment.traverse((o) => {
-      if (o instanceof T.Mesh) o.userData.collection = true
-    })
   function dress() {
     const outfit = get()
+    if (lastCut === outfit.cut && lastBottom === outfit.bottom) return
+    lastCut = outfit.cut
+    lastBottom = outfit.bottom
     lace.visible = outfit.cut === 'halter'
     blouse.visible = outfit.cut === 'blouse' || outfit.cut === 'sash'
     buttons.visible = outfit.cut === 'tailored' || outfit.cut === 'ruche'
@@ -259,6 +271,12 @@ export function mannequin(root: Parent) {
     cami.visible = outfit.cut === 'camisole'
     denim.visible = outfit.bottom === 'shorts'
     skirt.visible = outfit.bottom === 'skirt'
+    for (const [target, assemble] of pending) {
+      if (!target.visible) continue
+      pending.delete(target)
+      assemble()
+      onFirstWear?.(target)
+    }
     // The fitted top is worn over a lower waistband. Keep the raw hem and
     // the skirt hem in place as the rise changes.
     const low = cami.visible || buttons.visible
@@ -271,9 +289,9 @@ export function mannequin(root: Parent) {
     skirt.scale.y = lace.visible ? 1 : 0.875
     skirt.position.y = lace.visible ? 0 : 0.102
   }
-  dress()
   frames.push((dt) => {
     g.position.y = T.MathUtils.damp(g.position.y, get().height, 10, dt)
     post.position.y = 0.704 + g.position.y
   })
+  return dress
 }

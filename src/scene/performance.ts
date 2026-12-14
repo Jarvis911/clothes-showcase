@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { distantFixture } from './scenery'
 import { get } from '../store'
 import { frames, m } from './model'
 export function software(gl: T.WebGLRenderer) {
@@ -37,6 +38,7 @@ export function reduceCost(root: T.Group) {
     }
     o.material = variants.get(a)
   })
+  if (!variants.size) return
   frames.push(() =>
     variants.forEach((v, a) => {
       v.emissive.copy(a.color)
@@ -108,7 +110,9 @@ export function detailFilter() {
       root.traverseVisible((o) => {
         if (!(o instanceof T.Mesh)) return
         const batch = o instanceof T.InstancedMesh
-        if (batch ? o.count < 20 : !moving || !(o.geometry instanceof T.PlaneGeometry)) return
+        const fixture = moving && !batch ? distantFixture(o.geometry) : undefined
+        if (batch ? o.count < 20 : !fixture && (!moving || !(o.geometry instanceof T.PlaneGeometry)))
+          return
         const bounds = batch ? o : o.geometry
         if (!bounds.boundingSphere) bounds.computeBoundingSphere()
         const sphere = bounds.boundingSphere!
@@ -116,7 +120,7 @@ export function detailFilter() {
           point.copy(sphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye.position) -
           sphere.radius * o.matrixWorld.getMaxScaleOnAxis()
         if (distance < 0.68) return
-        const simplified = moving ? motionProxy(o.geometry) : proxy(o.geometry)
+        const simplified = fixture ?? (moving ? motionProxy(o.geometry) : proxy(o.geometry))
         if (simplified) {
           if (!batch) simplified.boundingSphere = sphere
           swapped.push([o, o.geometry])

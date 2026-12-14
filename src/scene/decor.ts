@@ -15,7 +15,7 @@ import {
   frames,
   group,
   m,
-  merge,
+  mergeFixture,
   ring,
   rod,
   sin,
@@ -86,7 +86,7 @@ export function olive(root: Parent, x: number, z: number) {
       }
     }
   }
-  merge(tree)
+  mergeFixture(tree)
   const geo = new T.SphereGeometry(1, 5, 4)
   const foliage = batch(tree, geo, leaves, all.length, (o, i) => {
     o.position.set(...all[i])
@@ -126,7 +126,7 @@ export function lounge(root: Parent) {
     64,
     20,
   )
-  merge(cushion)
+  mergeFixture(cushion)
   const bounce = new Spring(1)
   action(cushion, { name: 'Bouclé seat', click: () => bounce.kick(-0.7) })
   frames.push((dt) => (cushion.scale.y = bounce.step(1, dt)))

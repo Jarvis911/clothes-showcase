@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexFixture } from './scenery'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { materials } from '../shaders/FabricShaders'
@@ -225,7 +226,10 @@ export function stitches(g: Parent, path: P[], ma = m.thread, gap = 0.004, thick
 }
 // Batch fixed pieces in the same local coordinate system without losing
 // independent transforms or event handlers on articulated parts.
-export function merge(g: Parent, include: (o: T.Mesh) => boolean = () => true) {
+export function mergeFixture(g: Parent) {
+  merge(g, undefined, true)
+}
+export function merge(g: Parent, include: (o: T.Mesh) => boolean = () => true, fixture = false) {
   const sets = new Map<M, T.Mesh[]>()
   for (const o of g.children)
     if (
@@ -251,6 +255,7 @@ export function merge(g: Parent, include: (o: T.Mesh) => boolean = () => true) {
     })
     const geo = mergeGeometries(geos)
     if (geo) {
+      if (fixture) indexFixture(geo, geos)
       g.remove(...list)
       mesh(g, geo, ma)
     }

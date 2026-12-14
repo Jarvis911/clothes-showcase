@@ -15,7 +15,7 @@ import {
   frames,
   group,
   m,
-  merge,
+  mergeFixture,
   ring,
   rod,
   sin,
@@ -75,7 +75,7 @@ export function accessories(root: Parent) {
       }
       box(item, m.brass, 0, 0.031, 0, 0.036, 0.006, 0.006)
     }
-    merge(item)
+    mergeFixture(item)
     const dome = group(tray)
     const cap = new T.Mesh(new T.SphereGeometry(0.196, 40, 22, 0, tau, 0, PI / 2), m.glass)
     cap.scale.y = 1.23

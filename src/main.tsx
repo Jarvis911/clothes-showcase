@@ -1,5 +1,8 @@
+/// <reference types="vite/client" />
+import PaintWorker from './textures/paint.worker?worker&inline'
+import { prepareTextures } from './textures/ProceduralFabricMaps'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Component, ReactNode, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { Component, ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as T from 'three'
 import { daylight } from './scene/Daylight'
@@ -47,15 +50,38 @@ function hasWebGL() {
     return false
   }
 }
-if (!hasWebGL()) showCatalog()
+const supported = hasWebGL()
+if (!supported) showCatalog()
+const textures = supported
+  ? prepareTextures(() => new PaintWorker()).then(
+      () => true,
+      () => false,
+    )
+  : Promise.resolve(false)
 function Scene() {
   const { scene, gl, camera } = useThree()
+  const [painted, setPainted] = useState(false)
+  useEffect(() => {
+    let active = true
+    textures.then((ok) => {
+      if (active) {
+        if (ok) setPainted(true)
+        else showCatalog()
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
   const root = useMemo(() => {
     scene.environment = daylight(gl)
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
-    const r = build()
-    if (software(gl)) reduceCost(r)
+    const cpuRenderer = software(gl)
+    const r = build((part) => {
+      if (cpuRenderer) reduceCost(part)
+    })
+    if (cpuRenderer) reduceCost(r)
     camera.position.set(0, 1.55, 2.256)
     camera.lookAt(0, 1.25, 0)
     return r
@@ -66,12 +92,14 @@ function Scene() {
     return () => canvas.removeEventListener('webglcontextlost', showCatalog)
   }, [gl])
   useFrame(({ clock }, dt) => {
+    if (!painted) return
     // A demand-rendered frame can follow minutes of idle time. Advance the
     // new interaction by a single step instead of skipping the animation.
     dt = Math.min(0.1, dt)
     m.update()
     for (const f of frames) f(dt, clock.elapsedTime)
   }, -1)
+  if (!painted) return null
   return (
     <>
       <primitive object={root} />

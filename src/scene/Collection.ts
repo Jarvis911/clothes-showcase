@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mat } from '../shaders/FabricShaders'
+import { mat, denimMaterial } from '../shaders/FabricShaders'
 import { get, items, tops, bottoms } from '../store'
 import { canvas } from '../textures/ProceduralFabricMaps'
 import {
@@ -408,12 +408,11 @@ export function organza(g: Parent, body: Form) {
   })
 }
 export function denimMini(g: Parent) {
-  const jean = mat('#9caabb', {
+  const jean = denimMaterial({
     side: T.DoubleSide,
     map: m.f.wash,
     normalMap: m.f.denimNormal,
     normalScale: new T.Vector2(0.68, 0.68),
-    roughnessMap: m.f.twill,
   })
   const thread = mat('#ead7b2'),
     binding = mat('#616171')

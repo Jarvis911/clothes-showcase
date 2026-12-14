@@ -279,6 +279,28 @@ try {
     }
   }
   verifyView()
+  let boards
+  root.traverse((o) => {
+    if (o.userData.staticBoards) boards = o
+  })
+  const { instanceColor, instanceMatrix, count } = boards
+  view.limit(root, camera)
+  assert.ok(boards.count > 0 && boards.count < count)
+  let board = 0
+  for (let i = 0; i < boards.count; i++) {
+    // A compacted run must retain the original grain shade for each plank.
+    while (board < count && instanceColor.getX(board) !== boards.instanceColor.getX(i)) board++
+    assert.ok(board < count)
+    assert.deepEqual(
+      instanceMatrix.array.slice(board * 16, board * 16 + 16),
+      boards.instanceMatrix.array.slice(i * 16, i * 16 + 16),
+    )
+    board++
+  }
+  view.restore()
+  assert.equal(boards.count, count)
+  assert.equal(boards.instanceMatrix, instanceMatrix)
+  assert.equal(boards.instanceColor, instanceColor)
   const ray = new T.Raycaster()
   const verifyPicking = () => {
     for (let i = 0; i < 36; i++) {
@@ -334,6 +356,47 @@ try {
     if (o.isInstancedMesh) assert.ok(o.instanceMatrix.array.every(Number.isFinite))
     if (o.isMesh) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
   })
+  // Compare late assembly with the complete scene used for lighting bakes.
+  function inventory(scene) {
+    let vertices = 0,
+      meshes = 0,
+      colors = 0
+    scene.traverse((o) => {
+      if (!o.isMesh) return
+      meshes++
+      const { position, color } = o.geometry.attributes
+      vertices += position.count
+      if (color) {
+        assert.equal(color.count, position.count)
+        colors += color.count
+      }
+    })
+    return { vertices, meshes, colors }
+  }
+  const full = inventory(root)
+  const pins = model.hotspots.length
+  selectLook(0)
+  const assembled = new Set()
+  const lazy = build((part) => {
+    assert.ok(!assembled.has(part))
+    assembled.add(part)
+  })
+  const initial = inventory(lazy)
+  assert.ok(initial.vertices < full.vertices && initial.meshes < full.meshes)
+  for (let i = 0; i < 2; i++)
+    for (const cut of Object.keys(store.tops))
+      for (const bottom of Object.keys(store.bottoms)) {
+        selectTop(cut)
+        selectBottom(bottom)
+        lazy.userData.prepareOutfit()
+        model.m.update()
+        for (const fn of model.frames) fn(1 / 60, 0)
+        lazy.updateMatrixWorld(true)
+      }
+  assert.equal(assembled.size, 6)
+  assert.equal(model.hotspots.length, pins)
+  assert.deepEqual(inventory(lazy), full)
+  console.log('Initial and full geometry', initial, full)
   console.log(
     'Passed shop, picking and scene checks for',
     products.size,

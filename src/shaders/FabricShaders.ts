@@ -56,12 +56,35 @@ export function mat(color: T.ColorRepresentation, opts: T.MeshPhysicalMaterialPa
   m.onBeforeCompile = sunlight
   return m
 }
+// Twill roughness shares the denim normal map's UVs, filtering and mip
+// chain. Sample it once and use the alpha byte for the original green value.
+function denim(shader: T.WebGLProgramParametersWithUniforms) {
+  sunlight(shader)
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <roughnessmap_fragment>',
+      `
+      vec4 weave = texture2D(normalMap, vNormalMapUv);
+      float roughnessFactor = roughness * weave.a;
+    `,
+    )
+    .replace(
+      '#include <normal_fragment_maps>',
+      T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'weave'),
+    )
+}
+export function denimMaterial(options: T.MeshPhysicalMaterialParameters) {
+  const material = mat('#9caabb', options)
+  material.onBeforeCompile = denim
+  return material
+}
 // Below the texel footprint of the garment maps, resolve each pair of
 // crossing yarns analytically. Derivatives fade the twist before it aliases.
 function yarns(material: T.MeshPhysicalMaterial, lace: boolean) {
   material.customProgramCacheKey = () => (lace ? 'floral-yarns' : 'denim-yarns')
   material.onBeforeCompile = (shader) => {
-    sunlight(shader)
+    if (lace) sunlight(shader)
+    else denim(shader)
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
@@ -168,7 +191,6 @@ export function materials() {
     side: T.DoubleSide,
     map: f.wash,
     normalMap: f.denimNormal,
-    roughnessMap: f.twill,
     normalScale: new T.Vector2(0.57, 0.57),
     sheen: 0.14,
     sheenColor: 0xe5e1df,
